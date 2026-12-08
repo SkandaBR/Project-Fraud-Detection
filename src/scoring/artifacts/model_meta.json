@@ -1,0 +1,157 @@
+{
+  "model_version": "cbf2108af1",
+  "trained_at": "2026-12-08T17:40:53+00:00",
+  "data_file": "upi_transactions_synthetic.csv",
+  "valid_from": "2024-10-19 16:27:08.200000",
+  "n_train": 257105,
+  "n_valid": 64277,
+  "features": [
+    "transaction_type",
+    "merchant_category",
+    "transaction_status",
+    "sender_age_group",
+    "receiver_age_group",
+    "sender_state",
+    "sender_bank",
+    "receiver_bank",
+    "device_type",
+    "network_type",
+    "day_of_week",
+    "amount_inr",
+    "hour_of_day",
+    "is_weekend",
+    "txn_count_1h",
+    "txn_count_24h",
+    "amt_sum_24h",
+    "prior_txn_count",
+    "amt_zscore_entity"
+  ],
+  "category_levels": {
+    "transaction_type": [
+      "Bill Payment",
+      "P2M",
+      "P2P",
+      "Recharge"
+    ],
+    "merchant_category": [
+      "Education",
+      "Entertainment",
+      "Food",
+      "Fuel",
+      "Grocery",
+      "Healthcare",
+      "Other",
+      "Shopping",
+      "Transport",
+      "Utilities"
+    ],
+    "transaction_status": [
+      "FAILED",
+      "SUCCESS"
+    ],
+    "sender_age_group": [
+      "18-25",
+      "26-35",
+      "36-45",
+      "46-55",
+      "56+"
+    ],
+    "receiver_age_group": [
+      "18-25",
+      "26-35",
+      "36-45",
+      "46-55",
+      "56+"
+    ],
+    "sender_state": [
+      "Andhra Pradesh",
+      "Delhi",
+      "Gujarat",
+      "Karnataka",
+      "Maharashtra",
+      "Rajasthan",
+      "Tamil Nadu",
+      "Telangana",
+      "Uttar Pradesh",
+      "West Bengal"
+    ],
+    "sender_bank": [
+      "Axis",
+      "HDFC",
+      "ICICI",
+      "IndusInd",
+      "Kotak",
+      "PNB",
+      "SBI",
+      "Yes Bank"
+    ],
+    "receiver_bank": [
+      "Axis",
+      "HDFC",
+      "ICICI",
+      "IndusInd",
+      "Kotak",
+      "PNB",
+      "SBI",
+      "Yes Bank"
+    ],
+    "device_type": [
+      "Android",
+      "Web",
+      "iOS"
+    ],
+    "network_type": [
+      "3G",
+      "4G",
+      "5G",
+      "WiFi"
+    ],
+    "day_of_week": [
+      "Friday",
+      "Monday",
+      "Saturday",
+      "Sunday",
+      "Thursday",
+      "Tuesday",
+      "Wednesday"
+    ]
+  },
+  "best_iteration": 400,
+  "metrics": {
+    "base_rate": 0.003921,
+    "auc_pr": 0.384903,
+    "roc_auc": 0.9801,
+    "lift_over_base": 98.176,
+    "precision_at_review": 0.21773,
+    "recall_at_review": 0.5556
+  },
+  "recall_by_fraud_type": {
+    "ATO": {
+      "n": 76,
+      "recall_at_review": 0.684
+    },
+    "MULE": {
+      "n": 121,
+      "recall_at_review": 0.364
+    },
+    "SCAM": {
+      "n": 25,
+      "recall_at_review": 0.72
+    },
+    "TESTING": {
+      "n": 30,
+      "recall_at_review": 0.867
+    }
+  },
+  "rules_only_baseline": {
+    "flagged_share": 0.02449,
+    "precision": 0.0152,
+    "recall": 0.0952
+  },
+  "thresholds": {
+    "review": 0.10144076989644923,
+    "block": 0.8595746176720369
+  },
+  "quality": "validated",
+  "min_lift_gate": 2.0
+}
