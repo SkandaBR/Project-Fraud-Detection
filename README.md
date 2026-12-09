@@ -49,6 +49,22 @@ tools, verifier and guardrails, with a deterministic report. To use a model:
 LangSmith: `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY`. Traces are PII-masked before upload
 (`src/copilot/tracing.py`). `uv run python -m tests.evals.run_evals --langsmith` logs a dataset + experiment.
 
+## Blind test (unlabelled data)
+
+`test_data/` holds an out-of-time test set the model has never seen: the same 5,000 customers in
+Jan–Mar 2025 (79,237 transactions, 240 fraud). The test file has **no label columns**; labels live
+only in the answer key.
+
+```bash
+uv run python -m scripts.generate_synthetic --blind-test          # regenerate (seeded)
+uv run python -m scripts.score_blind --input test_data/upi_blind_test_202501_90d.csv
+uv run python -m scripts.evaluate_predictions --pred test_data/upi_blind_test_202501_90d_predictions.csv --key test_data/upi_blind_test_202501_90d_answer_key.csv
+```
+
+Result (model `cbf2108af1`): AUC-PR 0.45 (148x base rate), ROC-AUC 0.99; REVIEW+BLOCK flags 3.5% of
+traffic and catches 73% of fraud. Model-driven blocks are 83% precise, but rule R002 blocked 175
+genuine payments and no fraud, so R002 should be downgraded to REVIEW (decision for Compliance).
+
 ## Synthetic data: how it is generated
 
 Simulation, not a generative model trained on the original CSV (that CSV has no signal to learn).

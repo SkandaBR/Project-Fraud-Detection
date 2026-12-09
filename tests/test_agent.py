@@ -100,3 +100,76 @@ def test_crash_recovery_resumes_from_checkpoint(scenarios, monkeypatch, tmp_path
         CASE_CONTEXT.reset(token)
     assert InvestigationReport.model_validate(final["report"]).recommended_action == "REQUEST_INFO"
     assert sum(m.type == "tool" for m in final["messages"]) == tool_msgs_before  # no tool re-run after resume
+
+
+def test_llm_report_failure_falls_back_with_partial_evidence(scenarios, monkeypatch):
+    """Regression: Gemini called only some tools, then structured output failed -> UnboundLocalError in template."""
+    calls = {"gen": 0}
+
+    def tool_caller(_tools):
+        def gen(messages):
+            calls["gen"] += 1
+            ev = collect_evidence(agent._since_case_start(messages))
+            tid = next(m.content.split()[2].rstrip(".") for m in messages if getattr(m, "name", None) == agent.CASE_START)
+            if "get_risk_score" not in ev.tools_called:  # skips get_velocity_features and search_sops
+                return AIMessage(content="", tool_calls=[agent._call(n, transaction_id=tid) for n in ("get_transaction", "get_risk_score")])
+            return AIMessage(content="done")
+        return RunnableLambda(gen)
+
+    def structured(schema, tier="senior"):
+        def run(messages):
+            if schema is agent.InvestigationPlan:
+                return agent.InvestigationPlan(steps=["x"], sop_queries=["y"])
+            raise ValueError("400 Invalid JSON payload received for response_schema")
+        return RunnableLambda(run)
+
+    monkeypatch.setattr(llm, "llm_available", lambda: True)
+    monkeypatch.setattr(llm, "tool_caller", tool_caller)
+    monkeypatch.setattr(llm, "structured", structured)
+    s = scenarios["velocity_burst_review"]
+    r = agent.investigate(InvestigateRequest(transaction_id=s.target.transaction_id, analyst_id="t3"))
+    assert r.mode == "template" and r.verifier_passed
+    assert (r.report.recommended_action, r.report.typology) == (s.expected_action, s.expected_typology)
+    assert any("ValueError: 400 Invalid JSON payload" in e for e in r.guardrail_events)
+
+
+def _no_prefill(messages):
+    """Mimic Gemini 4: reject requests whose final turn is the assistant's."""
+    if isinstance(messages[-1], AIMessage):
+        raise ValueError("Model does not support model prefilling. The final request turn must be a user message or a function response.")
+
+
+def test_llm_requests_never_end_with_assistant_turn(scenarios, monkeypatch):
+    calls = _fake_llm(monkeypatch, bad_first_report=False)
+    real_tool_caller, real_structured = llm.tool_caller, llm.structured
+    monkeypatch.setattr(llm, "tool_caller", lambda tools: RunnableLambda(lambda m: (_no_prefill(m), real_tool_caller(tools).invoke(m))[1]))
+    monkeypatch.setattr(llm, "structured", lambda schema, tier="senior": RunnableLambda(lambda m: (_no_prefill(m), real_structured(schema, tier).invoke(m))[1]))
+    s = scenarios["extreme_outlier_block"]
+    r = agent.investigate(InvestigateRequest(transaction_id=s.target.transaction_id, analyst_id="t4"))
+    assert r.mode == "llm", r.guardrail_events
+    assert r.verifier_passed and calls["report"] >= 1
+
+
+def test_tool_calling_failure_still_gathers_evidence(scenarios, monkeypatch):
+    def broken(_tools):
+        def gen(messages):
+            raise ValueError("Model 'x' does not support model prefilling.")
+        return RunnableLambda(gen)
+
+    monkeypatch.setattr(llm, "llm_available", lambda: True)
+    monkeypatch.setattr(llm, "tool_caller", broken)
+    monkeypatch.setattr(llm, "structured", lambda schema, tier="senior": None if schema is not agent.InvestigationPlan else
+                        RunnableLambda(lambda m: agent.InvestigationPlan(steps=["x"], sop_queries=["y"])))
+    s = scenarios["amount_anomaly_review"]
+    r = agent.investigate(InvestigateRequest(transaction_id=s.target.transaction_id, analyst_id="t5"))
+    assert r.mode == "template" and r.verifier_passed and r.tool_calls_used >= 3
+    assert (r.report.recommended_action, r.report.typology) == (s.expected_action, s.expected_typology)
+    assert sum("tool-calling failed" in e for e in r.guardrail_events) == 1
+
+
+def test_event_log_resets_between_runs_of_same_case(scenarios):
+    s = scenarios["prompt_injection_attempt"]
+    req = InvestigateRequest(transaction_id=s.target.transaction_id, analyst_id="t6", analyst_question=s.question)
+    first, second = agent.investigate(req), agent.investigate(req)
+    assert sum(e.startswith("L1") for e in first.guardrail_events) == 1
+    assert sum(e.startswith("L1") for e in second.guardrail_events) == 1  # not accumulated from run 1

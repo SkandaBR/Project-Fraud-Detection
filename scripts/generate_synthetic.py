@@ -195,9 +195,22 @@ def testing(c: Customer, rng) -> list[dict]:
 
 
 def generate(n_customers: int = 5000, seed: int = 42, n_ato: int = 80, n_mule: int = 20, n_scam: int = 120,
-             n_testing: int = 60, unlabelled_share: float = 0.05) -> pd.DataFrame:
+             n_testing: int = 60, unlabelled_share: float = 0.05, *, start: datetime | None = None,
+             days: int | None = None, txn_seed: int | None = None, id_offset: int = 0) -> pd.DataFrame:
+    """Default arguments reproduce upi_transactions_synthetic.csv exactly.
+
+    Out-of-time holdout: keep `seed` (same customers, same profiles), pass a new `txn_seed`,
+    a later `start`/`days` window and an `id_offset` so transaction ids never collide.
+    """
+    global START, DAYS
+    if start is not None:
+        START = start
+    if days is not None:
+        DAYS = days
     rng = np.random.default_rng(seed)
-    customers = make_customers(n_customers, rng)
+    customers = make_customers(n_customers, rng)  # profiles depend only on `seed`
+    if txn_seed is not None:
+        rng = np.random.default_rng(txn_seed)
     rows: list[dict] = []
     for c in customers:
         rows.extend(genuine(c, rng))
@@ -216,7 +229,7 @@ def generate(n_customers: int = 5000, seed: int = 42, n_ato: int = 80, n_mule: i
         rows.extend(ev)
 
     df = pd.DataFrame(rows).sort_values("timestamp", kind="mergesort").reset_index(drop=True)
-    df.insert(0, "transaction id", [f"TXN{i + 1:010d}" for i in range(len(df))])
+    df.insert(0, "transaction id", [f"TXN{id_offset + i + 1:010d}" for i in range(len(df))])
     ts = pd.to_datetime(df["timestamp"])
     df["hour_of_day"] = ts.dt.hour
     df["day_of_week"] = ts.dt.day_name()
@@ -228,12 +241,38 @@ def generate(n_customers: int = 5000, seed: int = 42, n_ato: int = 80, n_mule: i
     return df[cols]
 
 
+LABEL_COLUMNS = ["fraud_flag", "fraud_type"]
+
+
+def write_blind_test(out_dir: Path, customers: int = 5000, seed: int = 42, txn_seed: int = 2025,
+                     start: str = "2025-01-01", days: int = 90) -> None:
+    """Out-of-time blind test set: same customers as training, unseen period, labels split off."""
+    df = generate(customers, seed, n_ato=20, n_mule=5, n_scam=30, n_testing=15,
+                  start=datetime.fromisoformat(start), days=days, txn_seed=txn_seed, id_offset=5_000_000_000)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tag = f"{start[:7].replace('-', '')}_{days}d"
+    blind = out_dir / f"upi_blind_test_{tag}.csv"
+    key = out_dir / f"upi_blind_test_{tag}_answer_key.csv"
+    df.drop(columns=LABEL_COLUMNS).to_csv(blind, index=False)
+    df[["transaction id", "fraud_flag", "fraud_type"]].to_csv(key, index=False)
+    print(f"blind test : {blind} ({len(df):,} rows, NO label columns)")
+    print(f"answer key : {key} (keep away from whoever runs the model)")
+    print(f"fraud rows : {int(df.fraud_flag.sum())} ({df.fraud_flag.mean():.3%})")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--customers", type=int, default=5000)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default=str(config.ROOT / "upi_transactions_synthetic.csv"))
+    ap.add_argument("--blind-test", action="store_true", help="write an unlabelled out-of-time test set + answer key")
+    ap.add_argument("--test-start", default="2025-01-01")
+    ap.add_argument("--test-days", type=int, default=90)
+    ap.add_argument("--test-seed", type=int, default=2025)
     a = ap.parse_args()
+    if a.blind_test:
+        write_blind_test(config.ROOT / "test_data", a.customers, a.seed, a.test_seed, a.test_start, a.test_days)
+        raise SystemExit(0)
     df = generate(a.customers, a.seed)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(a.out, index=False)

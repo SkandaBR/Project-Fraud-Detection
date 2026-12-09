@@ -38,7 +38,7 @@ EVAL_ONLY_COLUMNS = [LABEL_COLUMN, "fraud_type"]
 def load_upi(path: Path) -> pd.DataFrame:
     """Return the dataset sorted chronologically (replay order), with an entity_key column."""
     df = pd.read_csv(path)
-    missing = set(COLUMN_MAP) - set(df.columns)
+    missing = set(COLUMN_MAP) - set(df.columns) - {"fraud_flag"}  # label is optional (blind / live data)
     if missing:
         raise ValueError(f"CSV is missing expected columns: {sorted(missing)}")
     df = df.rename(columns=COLUMN_MAP)

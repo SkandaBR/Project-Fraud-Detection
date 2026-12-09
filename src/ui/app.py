@@ -25,6 +25,27 @@ from src.copilot.case_store import get_case_store  # noqa: E402
 from src.copilot.retriever import get_retriever  # noqa: E402
 from src.copilot.tracing import tracing_enabled  # noqa: E402
 
+_RELOADABLE = ["src.copilot.guardrails", "src.copilot.verifier", "src.copilot.template", "src.copilot.tools", "src.copilot.agent"]
+
+
+def _hot_reload() -> None:
+    """Dev convenience: Streamlit only re-runs this script, not the modules it imports. Reload the
+    copilot modules when their files change (and once per server process) so fixes apply without a restart."""
+    import importlib
+
+    state = sys.modules.setdefault("_fraud_hot_reload", type(sys)("_fraud_hot_reload"))
+    mtimes = getattr(state, "mtimes", None)
+    current = {n: Path(sys.modules[n].__file__).stat().st_mtime for n in _RELOADABLE if n in sys.modules}
+    if mtimes is None or any(mtimes.get(n) != t for n, t in current.items()):
+        for n in _RELOADABLE:
+            if n in sys.modules:
+                importlib.reload(sys.modules[n])
+    state.mtimes = current
+
+
+_hot_reload()
+from src.copilot.agent import RateLimitExceeded, investigate  # noqa: E402,F811  (rebind after reload)
+
 st.set_page_config(page_title="UPI Fraud Investigator", layout="wide")
 store = get_case_store()
 

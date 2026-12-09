@@ -13,7 +13,6 @@
 """
 from __future__ import annotations
 
-import operator
 import sqlite3
 import uuid
 from functools import lru_cache
@@ -35,6 +34,7 @@ from src.copilot.verifier import collect_evidence, verify
 
 SYSTEM_PROMPT = (config.ROOT / "src" / "copilot" / "prompts" / "system.md").read_text(encoding="utf-8")
 CASE_START = "case_start"
+CORE_TOOLS = ("get_transaction", "get_velocity_features", "get_risk_score")
 
 
 class RateLimitExceeded(RuntimeError):
@@ -51,6 +51,16 @@ class CopilotOutput(BaseModel):
     sar_draft: Optional[SARDraft] = Field(default=None, description="Only when recommending CONFIRM_BLOCK or ESCALATE.")
 
 
+_RESET = "__reset__"
+
+
+def _events_reducer(old: List[str], new: List[str]) -> List[str]:
+    """Append events; a leading _RESET marker starts a fresh log for a new run on the same thread."""
+    if new and new[0] == _RESET:
+        return list(new[1:])
+    return list(old or []) + list(new or [])
+
+
 class CaseState(TypedDict, total=False):
     messages: Annotated[List[BaseMessage], add_messages]
     case_txn_id: str
@@ -62,7 +72,7 @@ class CaseState(TypedDict, total=False):
     verifier_passed: bool
     loop_count: int
     mode: str
-    guardrail_events: Annotated[List[str], operator.add]
+    guardrail_events: Annotated[List[str], _events_reducer]
 
 
 # ------------------------------------------------------------------ helpers -- #
@@ -90,6 +100,15 @@ def _answered_only(messages: List[BaseMessage]) -> List[BaseMessage]:
     return out
 
 
+def _short_error(exc: Exception) -> str:
+    """Exception type + first line of the message, API keys masked, for the analyst-visible event log."""
+    msg = str(exc).splitlines()[0] if str(exc) else ""
+    for secret in (config.GEMINI_API_KEY, config.FOUNDRY_API_KEY):
+        if secret:
+            msg = msg.replace(secret, "[KEY]")
+    return f"{type(exc).__name__}: {msg[:300]}"
+
+
 def _call(name: str, **args) -> dict:
     return {"name": name, "args": args, "id": f"call_{uuid.uuid4().hex[:12]}", "type": "tool_call"}
 
@@ -107,7 +126,7 @@ def input_guard(state: CaseState) -> dict:
     return {
         "messages": [HumanMessage(content=text, name=CASE_START)],
         "analyst_question": question,
-        "guardrail_events": events,
+        "guardrail_events": [_RESET, *events],
         "loop_count": 0,
         "report": None,
         "sar": None,
@@ -129,30 +148,45 @@ def planner(state: CaseState) -> dict:
             plan = runner.invoke([SystemMessage(SYSTEM_PROMPT), *state["messages"], HumanMessage("Write a short evidence-gathering plan.")])
         except Exception:  # noqa: BLE001 - P4: planner failure is not fatal
             plan = default
-    note = AIMessage(content="Plan: " + " → ".join(plan.steps) + " | SOP queries: " + "; ".join(plan.sop_queries))
-    return {"plan": plan.model_dump(), "messages": [note]}
+    return {"plan": plan.model_dump()}
+
+
+def _system(state: CaseState) -> SystemMessage:
+    plan = state.get("plan")
+    if not plan:
+        return SystemMessage(SYSTEM_PROMPT)
+    return SystemMessage(SYSTEM_PROMPT + "\n\nInvestigation plan: " + " -> ".join(plan["steps"])
+                         + "\nSuggested SOP queries: " + "; ".join(plan["sop_queries"]))
+
+
+def _llm_turns(messages: List[BaseMessage]) -> List[BaseMessage]:
+    """Conversation for the LLM. Some models (Gemini 4) reject a request whose last turn is the
+    assistant's ("prefilling"), so it must end with a user message or a tool result."""
+    msgs = _answered_only(messages)
+    if msgs and isinstance(msgs[-1], AIMessage):
+        msgs = msgs + [HumanMessage("Continue the investigation.")]
+    return msgs
 
 
 def generator(state: CaseState) -> dict:
     msgs = state["messages"]
+    extra: dict = {}
     if state.get("mode") == "llm":
         runner = llm.tool_caller(TOOLS)
         try:
-            return {"messages": [runner.invoke([SystemMessage(SYSTEM_PROMPT), *_answered_only(msgs)])]}
-        except Exception as exc:  # noqa: BLE001
-            return {"mode": "template", "guardrail_events": [f"P4: LLM tool-calling failed ({type(exc).__name__}); switched to template mode."],
-                    "messages": [AIMessage(content="LLM unavailable; continuing deterministically.")]}
+            return {"messages": [runner.invoke([_system(state), *_llm_turns(msgs)])]}
+        except Exception as exc:  # noqa: BLE001 - P4: continue deterministically in this same step
+            extra = {"mode": "template", "guardrail_events": [f"P4: LLM tool-calling failed ({_short_error(exc)}); switched to template mode."]}
     # Template mode: deterministic tool plan, executed through the same ToolNode + guards.
     ev = collect_evidence(_since_case_start(msgs))
     tid = state["case_txn_id"]
-    if "get_risk_score" not in ev.tools_called:
-        return {"messages": [AIMessage(content="", tool_calls=[_call("get_transaction", transaction_id=tid),
-                                                                _call("get_velocity_features", transaction_id=tid),
-                                                                _call("get_risk_score", transaction_id=tid)])]}
+    missing = [t for t in CORE_TOOLS if t not in ev.tools_called]
+    if missing:  # after an LLM failure some core tools may already have run
+        return {**extra, "messages": [AIMessage(content="", tool_calls=[_call(t, transaction_id=tid) for t in missing])]}
     if "search_sops" not in ev.tools_called:
         rule_ids = [h["rule_id"] for h in (ev.score or {}).get("rule_hits", [])]
-        return {"messages": [AIMessage(content="", tool_calls=[_call("search_sops", query=q, top_k=2) for q in template.plan_queries(rule_ids)])]}
-    return {"messages": [AIMessage(content="Evidence gathered.")]}
+        return {**extra, "messages": [AIMessage(content="", tool_calls=[_call("search_sops", query=q, top_k=2) for q in template.plan_queries(rule_ids)])]}
+    return {**extra, "messages": [AIMessage(content="Evidence gathered.")]}
 
 
 def route_after_generator(state: CaseState) -> str:
@@ -175,15 +209,17 @@ def report(state: CaseState) -> dict:
         runner = llm.structured(CopilotOutput, tier="senior")
         try:
             out: CopilotOutput = runner.invoke(
-                [SystemMessage(SYSTEM_PROMPT), *_answered_only(msgs),
+                [_system(state), *_answered_only(msgs),
                  HumanMessage("Now write the InvestigationReport (and a SARDraft only if recommending CONFIRM_BLOCK or ESCALATE). "
                               "Use only facts from the tool results above; cite SOP chunk_ids exactly.")]
             )
             return {"report": out.report.model_dump(), "sar": out.sar_draft.model_dump() if out.sar_draft else None}
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - P4 fallback: deterministic, grounded report
+            event = f"P4: LLM report failed ({_short_error(exc)}); switched to template report."
+            if any(t not in ev.tools_called for t in CORE_TOOLS) or "search_sops" not in ev.tools_called:
+                return {"report": None, "sar": None, "mode": "template", "guardrail_events": [event]}  # gather evidence first
             rep, sar = template.build_report(ev)
-            return {"report": rep.model_dump(), "sar": sar.model_dump() if sar else None, "mode": "template",
-                    "guardrail_events": [f"P4: structured report failed ({type(exc).__name__}); template report used."]}
+            return {"report": rep.model_dump(), "sar": sar.model_dump() if sar else None, "mode": "template", "guardrail_events": [event]}
     rep, sar = template.build_report(ev)
     return {"report": rep.model_dump(), "sar": sar.model_dump() if sar else None}
 
@@ -204,6 +240,10 @@ def verifier(state: CaseState) -> dict:
     t_rep = t_rep.model_copy(update={"recommended_action": "ESCALATE" if t_rep.recommended_action != "CONFIRM_BLOCK" else "CONFIRM_BLOCK", "confidence": "low"})
     return {"verifier_passed": False, "verifier_notes": problems, "report": t_rep.model_dump(), "sar": t_sar.model_dump() if t_sar else None,
             "guardrail_events": ["P5: verifier failed after max loops; grounded template report used and case escalated."]}
+
+
+def route_after_report(state: CaseState) -> str:
+    return "generator" if state.get("report") is None else "verifier"
 
 
 def route_after_verifier(state: CaseState) -> str:
@@ -239,7 +279,7 @@ def build_graph(checkpointer=None):
     g.add_conditional_edges("generator", route_after_generator, ["tools", "budget_exhausted", "report"])
     g.add_edge("tools", "generator")
     g.add_edge("budget_exhausted", "report")
-    g.add_edge("report", "verifier")
+    g.add_conditional_edges("report", route_after_report, ["generator", "verifier"])
     g.add_conditional_edges("verifier", route_after_verifier, ["generator", "output_guard"])
     g.add_edge("output_guard", END)
     return g.compile(checkpointer=checkpointer)

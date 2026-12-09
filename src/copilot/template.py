@@ -35,7 +35,9 @@ def _fmt_inr(v: float) -> str:
 
 
 def build_report(ev: RunEvidence) -> Tuple[InvestigationReport, Optional[SARDraft]]:
-    txn, score, feats = ev.transaction or {}, ev.score or {}, ev.features or score.get("features") or {}
+    txn = ev.transaction or {}
+    score = ev.score or {}
+    feats = ev.features or score.get("features") or {}
     tid = txn.get("transaction_id", score.get("transaction_id", "UNKNOWN"))
     hits = score.get("rule_hits", [])
     rule_ids = [h["rule_id"] for h in hits]
