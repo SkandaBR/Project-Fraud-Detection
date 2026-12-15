@@ -1,0 +1,7 @@
+# Project Streamlit settings (read when streamlit is started from the repo root)
+[server]
+headless = true          # no first-run email prompt; start_workbench.bat opens the browser itself
+port = 8501
+
+[browser]
+gatherUsageStats = false

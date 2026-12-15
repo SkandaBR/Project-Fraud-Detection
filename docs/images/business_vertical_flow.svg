@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 1160" width="520" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="varrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Portrait Card (Mobile-friendly snip) -->
+  <rect x="4" y="4" width="512" height="1152" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="260" y="32" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">End-to-End Fraud &amp; Intelligence Workflow</text>
+  <text x="260" y="50" text-anchor="middle" font-size="11.5" fill="#475569">Complete Business View: Payment Screening to Human Sign-Off</text>
+
+  <!-- 1. UPI Payment -->
+  <rect x="60" y="66" width="400" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="260" y="88" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1e3a8a">1. Customer Initiates UPI Payment</text>
+  <text x="260" y="107" text-anchor="middle" font-size="11.5" fill="#1e40af">Live payment event enters real-time monitoring</text>
+  <line x1="260" y1="118" x2="260" y2="140" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 2. Recent Activity -->
+  <rect x="60" y="144" width="400" height="54" rx="8" fill="#e2e8f0" stroke="#475569" stroke-width="1.6"/>
+  <text x="260" y="167" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">2. Recent Customer Activity Check</text>
+  <text x="260" y="186" text-anchor="middle" font-size="11.5" fill="#334155">1h / 24h transaction pace &amp; normal spend baseline</text>
+  <line x1="260" y1="198" x2="260" y2="220" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 3. Policy Rules + AI Score -->
+  <rect x="60" y="224" width="400" height="58" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+  <text x="260" y="248" text-anchor="middle" font-size="13.5" font-weight="700" fill="#78350f">3. Bank Policy Rules + AI Risk Score</text>
+  <text x="260" y="268" text-anchor="middle" font-size="11.5" fill="#92400e">Checks hard limits &amp; scores risk with top warning signs</text>
+
+  <!-- Branches from 3 -->
+  <path d="M 160 282 L 160 298 L 125 298 L 125 310" fill="none" stroke="#16a34a" stroke-width="1.8" marker-end="url(#varrow)"/>
+  <path d="M 360 282 L 360 298 L 385 298 L 385 310" fill="none" stroke="#d97706" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 3a. Auto-Approve -->
+  <rect x="24" y="314" width="204" height="56" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="126" y="337" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">Low Risk: Auto-Approve</text>
+  <text x="126" y="356" text-anchor="middle" font-size="11" fill="#166534">Cleared fast (no AI cost)</text>
+
+  <!-- 3b. Flagged Case -->
+  <rect x="248" y="314" width="248" height="56" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6"/>
+  <text x="372" y="337" text-anchor="middle" font-size="13" font-weight="700" fill="#9a3412">Medium / High Risk: Flagged</text>
+  <text x="372" y="356" text-anchor="middle" font-size="11" fill="#9a3412">Opens Review or Blocked Case</text>
+
+  <line x1="372" y1="370" x2="372" y2="394" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 4. Unstructured Intelligence Feeds + Privacy Store -->
+  <rect x="24" y="398" width="472" height="148" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="260" y="422" text-anchor="middle" font-size="13.5" font-weight="700" fill="#4c1d95">4. Gather 5 Unstructured Intelligence Feeds</text>
+  <text x="260" y="440" text-anchor="middle" font-size="11" fill="#5b21b6">(Private customer data masked &amp; scoped strictly to this case)</text>
+  <line x1="42" y1="448" x2="478" y2="448" stroke="#c4b5fd" stroke-width="1"/>
+  <text x="42" y="468" font-size="11.5" fill="#3b0764">• Social Media Connections (links to mule groups or shell rings)</text>
+  <text x="42" y="486" font-size="11.5" fill="#3b0764">• Adverse News &amp; Alerts (dubious schemes vs. unrelated namesakes)</text>
+  <text x="42" y="504" font-size="11.5" fill="#3b0764">• Customer Call Registry (handler clusters or spoofed bank calls)</text>
+  <text x="42" y="522" font-size="11.5" fill="#3b0764">• Recent E-Commerce Orders (gift cards, bullion, odd pickups)</text>
+  <text x="42" y="538" font-size="11.5" fill="#3b0764">• Unexplained Expenditure Shifts (sudden spend vs. life events)</text>
+
+  <line x1="260" y1="546" x2="260" y2="568" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 5. Analyst Note + Safety Screening -->
+  <rect x="24" y="572" width="472" height="58" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6"/>
+  <text x="260" y="596" text-anchor="middle" font-size="13.5" font-weight="700" fill="#134e4a">5. Analyst Question + Jev Safety Screening</text>
+  <text x="260" y="616" text-anchor="middle" font-size="11.5" fill="#115e59">Blocks unsafe requests trying to bypass fraud controls or force approval</text>
+
+  <line x1="260" y1="630" x2="260" y2="652" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 6. Automated Investigation Assistant -->
+  <rect x="24" y="656" width="472" height="58" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.6"/>
+  <text x="260" y="680" text-anchor="middle" font-size="13.5" font-weight="700" fill="#713f12">6. Automated Investigation Assistant</text>
+  <text x="260" y="700" text-anchor="middle" font-size="11.5" fill="#854d0e">Collects payment evidence, risk signs &amp; matching Bank Fraud / AML SOPs</text>
+
+  <line x1="260" y1="714" x2="260" y2="736" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 7. Jev AI Cross-Channel Engine -->
+  <rect x="24" y="740" width="472" height="114" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.9"/>
+  <text x="260" y="764" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1e1b4b">7. Jev AI Cross-Channel Risk Engine</text>
+  <line x1="42" y1="774" x2="478" y2="774" stroke="#a5b4fc" stroke-width="1"/>
+  <text x="42" y="795" font-size="11.5" fill="#312e81">• Scores all 5 unstructured feeds individually (0–100% risk)</text>
+  <text x="42" y="815" font-size="11.5" fill="#312e81">• Computes overall Nexus Severity (0–4) &amp; Primary Risk Driver</text>
+  <text x="42" y="835" font-size="11.5" fill="#312e81">• Classifies Fraud Type, Confidence &amp; Likelihood of SAR Filing</text>
+
+  <line x1="260" y1="854" x2="260" y2="876" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 8. Compliance & Accuracy Check -->
+  <rect x="24" y="880" width="472" height="62" rx="8" fill="#f1f5f9" stroke="#334155" stroke-width="1.6"/>
+  <text x="260" y="904" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">8. Automated Compliance &amp; Accuracy Check</text>
+  <text x="260" y="924" text-anchor="middle" font-size="11.5" fill="#334155">Verifies all amounts &amp; SOPs; ensures blocked payments stay protected</text>
+
+  <line x1="260" y1="942" x2="260" y2="964" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 9. Analyst Workbench -->
+  <rect x="24" y="968" width="472" height="58" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.6"/>
+  <text x="260" y="992" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0c4a6e">9. Fraud Analyst Workbench</text>
+  <text x="260" y="1012" text-anchor="middle" font-size="11.5" fill="#0369a1">Presents structured &amp; unstructured evidence, Jev scores &amp; draft SAR</text>
+
+  <line x1="260" y1="1026" x2="260" y2="1048" stroke="#475569" stroke-width="1.8" marker-end="url(#varrow)"/>
+
+  <!-- 10. Human Decision -->
+  <rect x="24" y="1052" width="472" height="72" rx="8" fill="#ffe4e6" stroke="#e11d48" stroke-width="1.8"/>
+  <text x="260" y="1077" text-anchor="middle" font-size="13.5" font-weight="700" fill="#881337">10. Human Compliance Final Decision</text>
+  <text x="260" y="1097" text-anchor="middle" font-size="11.5" fill="#9f1239">Compliance analyst reviews case and signs off:</text>
+  <text x="260" y="1114" text-anchor="middle" font-size="11.5" font-weight="600" fill="#9f1239">Confirm Block &amp; File SAR  |  Escalate  |  Release Payment</text>
+</svg>

@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Fraud capstone ---
+data/
+*.db
+*.db-wal
+*.db-shm
+# datasets are committed on purpose (upi_transactions_2024.csv, upi_transactions_synthetic.csv)
+local.settings.json

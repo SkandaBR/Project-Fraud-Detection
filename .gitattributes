@@ -1,0 +1,5 @@
+# Never let git convert line endings in model artifacts or datasets.
+# (Windows core.autocrlf=true turned model.txt into CRLF, which LightGBM cannot parse.)
+src/scoring/artifacts/model.txt  binary
+*.csv                            -text
+*.bat                            text eol=crlf

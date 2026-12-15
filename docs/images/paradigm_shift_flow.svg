@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 430" width="100%" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <!-- Outer card -->
+  <rect x="4" y="4" width="1132" height="422" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="26" y="34" font-size="17" font-weight="700" fill="#0f172a">End-to-End Paradigm Shift: Structured Scoring + Unstructured OSINT + TypeSafe Jev</text>
+
+  <!-- Col 1: Inputs -->
+  <rect x="26" y="58" width="185" height="68" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="118" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">UPI Transaction</text>
+  <text x="118" y="105" text-anchor="middle" font-size="11" fill="#1e40af">Live / Synthetic Stream</text>
+
+  <rect x="26" y="160" width="185" height="232" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="118" y="186" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">5 Unstructured Feeds</text>
+  <line x1="40" y1="196" x2="196" y2="196" stroke="#c4b5fd" stroke-width="1"/>
+  <text x="38" y="218" font-size="11.5" fill="#3b0764">1. Social Connections</text>
+  <text x="38" y="246" font-size="11.5" fill="#3b0764">2. Adverse Media / News</text>
+  <text x="38" y="274" font-size="11.5" fill="#3b0764">3. Call Registry (CDR)</text>
+  <text x="38" y="302" font-size="11.5" fill="#3b0764">4. E-Commerce Orders</text>
+  <text x="38" y="330" font-size="11.5" fill="#3b0764">5. Expenditure Shifts</text>
+  <text x="38" y="366" font-size="10.5" font-style="italic" fill="#6d28d9">+ 15% Hard-Negative Traps</text>
+
+  <!-- Col 2: Stores -->
+  <rect x="255" y="58" width="185" height="68" rx="8" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+  <text x="347" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">M1 Velocity Store</text>
+  <text x="347" y="105" text-anchor="middle" font-size="11" fill="#334155">Point-in-time (zero leakage)</text>
+
+  <rect x="255" y="226" width="185" height="96" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="347" y="254" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">Intel Store</text>
+  <text x="347" y="274" text-anchor="middle" font-size="11" fill="#5b21b6">data/unstructured_intel.json</text>
+  <text x="347" y="294" text-anchor="middle" font-size="11" fill="#5b21b6">905 dossiers · mtime cache</text>
+  <text x="347" y="311" text-anchor="middle" font-size="10" fill="#6d28d9">Eval labels stripped</text>
+
+  <!-- Col 3: Scorer & Tool -->
+  <rect x="485" y="52" width="195" height="80" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="582" y="77" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">M2 Rules + LightGBM</text>
+  <text x="582" y="96" text-anchor="middle" font-size="11" fill="#92400e">6 Policy Rules + TreeSHAP</text>
+  <text x="582" y="114" text-anchor="middle" font-size="11" font-weight="600" fill="#92400e">APPROVE / REVIEW / BLOCK</text>
+
+  <rect x="485" y="220" width="195" height="108" rx="8" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.5"/>
+  <text x="582" y="246" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">get_unstructured_intel</text>
+  <text x="582" y="266" text-anchor="middle" font-size="11" fill="#115e59">6th Read-Only Tool (L2)</text>
+  <text x="582" y="285" text-anchor="middle" font-size="11" fill="#115e59">L1 Indirect-Injection Scan</text>
+  <text x="582" y="304" text-anchor="middle" font-size="11" fill="#115e59">L4 PII Masking (VPA/Phone)</text>
+
+  <!-- Col 4: Auto-Approve & Jev -->
+  <rect x="725" y="58" width="195" height="62" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="822" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">Auto-Approve</text>
+  <text x="822" y="103" text-anchor="middle" font-size="11" fill="#166534">No Copilot or Jev Call</text>
+
+  <rect x="725" y="206" width="195" height="136" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.8"/>
+  <text x="822" y="232" text-anchor="middle" font-size="13" font-weight="700" fill="#1e1b4b">TypeSafe Jev (Sys One)</text>
+  <line x1="740" y1="242" x2="905" y2="242" stroke="#a5b4fc" stroke-width="1"/>
+  <text x="738" y="264" font-size="11" fill="#312e81">Noul x5: Feed Probabilities</text>
+  <text x="738" y="286" font-size="11" fill="#312e81">Score: 0–4 Nexus Severity</text>
+  <text x="738" y="308" font-size="11" fill="#312e81">Choice: Primary Driver</text>
+  <text x="738" y="330" font-size="10.5" font-style="italic" fill="#4338ca">+ classify_case() &amp; L1 Noul</text>
+
+  <!-- Col 5: Verifier & UI -->
+  <rect x="960" y="145" width="156" height="92" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="1038" y="171" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">Copilot + Verifier</text>
+  <text x="1038" y="191" text-anchor="middle" font-size="11" fill="#92400e">LLM / Template Report</text>
+  <text x="1038" y="210" text-anchor="middle" font-size="11" fill="#92400e">V1–V6 Grounding</text>
+  <text x="1038" y="227" text-anchor="middle" font-size="10.5" fill="#b45309">L4 Output Guardrail</text>
+
+  <rect x="960" y="274" width="156" height="88" rx="8" fill="#ffe4e6" stroke="#e11d48" stroke-width="1.5"/>
+  <text x="1038" y="300" text-anchor="middle" font-size="13" font-weight="700" fill="#881337">Analyst Workbench</text>
+  <text x="1038" y="320" text-anchor="middle" font-size="11" fill="#9f1239">Streamlit 4-Step UI</text>
+  <text x="1038" y="339" text-anchor="middle" font-size="11" font-weight="600" fill="#9f1239">L5 Human SAR Sign-off</text>
+
+  <!-- Arrows -->
+  <line x1="211" y1="92" x2="251" y2="92" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="440" y1="92" x2="481" y2="92" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="680" y1="88" x2="721" y2="88" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="701" y="80" text-anchor="middle" font-size="10" font-weight="600" fill="#15803d">Low</text>
+
+  <!-- REVIEW/BLOCK down to tool -->
+  <line x1="582" y1="132" x2="582" y2="216" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="590" y="178" font-size="10.5" font-weight="600" fill="#b45309">REVIEW / BLOCK</text>
+
+  <!-- Unstructured flow -->
+  <line x1="211" y1="274" x2="251" y2="274" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="440" y1="274" x2="481" y2="274" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="680" y1="274" x2="721" y2="274" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 920 274 L 940 274 L 940 191 L 956 191" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="1038" y1="237" x2="1038" y2="270" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+</svg>

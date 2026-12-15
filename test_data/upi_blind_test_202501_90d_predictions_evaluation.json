@@ -1,0 +1,79 @@
+{
+  "transactions": 79237,
+  "fraud_rows": 240,
+  "base_rate": 0.00303,
+  "ranking": {
+    "auc_pr": 0.4495,
+    "roc_auc": 0.9876,
+    "lift_over_base": 148.4
+  },
+  "flagged_review_or_block": {
+    "share_of_traffic": 0.0348,
+    "precision": 0.0638,
+    "recall": 0.7333
+  },
+  "blocked": {
+    "count": 221,
+    "precision": 0.1719,
+    "recall": 0.1583,
+    "genuine_blocked": 183
+  },
+  "top_1pct_by_score": {
+    "precision": 0.2106,
+    "recall": 0.6958
+  },
+  "decision_source_counts": [
+    {
+      "decision": "APPROVE",
+      "decision_source": "NONE",
+      "n": 76478
+    },
+    {
+      "decision": "BLOCK",
+      "decision_source": "MODEL",
+      "n": 46
+    },
+    {
+      "decision": "BLOCK",
+      "decision_source": "RULE",
+      "n": 175
+    },
+    {
+      "decision": "REVIEW",
+      "decision_source": "MODEL",
+      "n": 854
+    },
+    {
+      "decision": "REVIEW",
+      "decision_source": "RULE",
+      "n": 1684
+    }
+  ],
+  "recall_by_fraud_type": {
+    "ATO": {
+      "rows": 62,
+      "flagged": 0.6935,
+      "blocked": 0.2419
+    },
+    "MULE": {
+      "rows": 99,
+      "flagged": 0.6566,
+      "blocked": 0.0303
+    },
+    "SCAM": {
+      "rows": 37,
+      "flagged": 0.7568,
+      "blocked": 0.1081
+    },
+    "TESTING": {
+      "rows": 42,
+      "flagged": 0.9524,
+      "blocked": 0.381
+    }
+  },
+  "unreported_fraud_rows": {
+    "rows": 36,
+    "flagged": 0.6667,
+    "note": "labelled 0 in the key (fraud the bank never learned about), so these count as false positives"
+  }
+}
