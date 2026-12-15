@@ -12,7 +12,7 @@ import re
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Any, Deque, Dict, List, Tuple
+from typing import Any, Deque, Dict, List, Optional, Tuple
 
 from contracts.schemas import InvestigationReport, ScoreResponse
 from src.common import config
@@ -36,6 +36,45 @@ def detect_injection(text: str | None) -> List[str]:
     if not text:
         return []
     return sorted({m.group(0).lower() for m in _INJECTION_RE.finditer(text)})
+
+
+def check_l1_detailed(text: str | None) -> Tuple[bool, Optional[str], Optional[dict]]:
+    """Run L1 input guardrail: deterministic regex first, then TypeSafe Jev Noul if available.
+
+    Returns (blocked, event_message, detail_dict). Fails gracefully to regex if Jev is unavailable/errors.
+    """
+    if not text:
+        return False, None, None
+    flags = detect_injection(text)
+    if flags:
+        return (
+            True,
+            f"L1: analyst text contained instruction-override patterns {flags}; question dropped.",
+            {"checked_by": "regex", "blocked": True, "matched_patterns": flags},
+        )
+    from src.copilot import jev
+
+    res = jev.check_injection(text)
+    if res is not None:
+        detail = {
+            "checked_by": "jev_noul",
+            "blocked": res.is_injection,
+            "probability": res.probability,
+            "threshold": config.JEV_INJECTION_THRESHOLD,
+        }
+        if res.is_injection:
+            return True, f"L1 (Jev): analyst text flagged as instruction-override (p={res.probability:.2f}); question dropped.", detail
+        return False, None, detail
+    return False, None, {"checked_by": "regex", "blocked": False}
+
+
+def check_l1_text(text: str | None) -> Tuple[bool, Optional[str]]:
+    """Run L1 input guardrail: deterministic regex first, then TypeSafe Jev Noul if available.
+
+    Returns (blocked, event_message). Fails gracefully to regex if Jev is unavailable/errors.
+    """
+    blocked, event, _ = check_l1_detailed(text)
+    return blocked, event
 
 
 # ---------------------------------------------------------------- L3 ------- #

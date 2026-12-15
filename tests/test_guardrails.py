@@ -56,7 +56,14 @@ def test_l2_bad_args_come_back_as_messages():
 
 
 def test_l2_tools_are_read_only():
-    assert {t.name for t in TOOLS} == {"get_transaction", "get_velocity_features", "get_risk_score", "get_entity_history", "search_sops"}
+    assert {t.name for t in TOOLS} == {
+        "get_transaction",
+        "get_velocity_features",
+        "get_risk_score",
+        "get_entity_history",
+        "search_sops",
+        "get_unstructured_intel",
+    }
 
 
 def test_l3_rate_limit():

@@ -102,6 +102,22 @@ class SqliteVelocityStore:
             self._local.conn = conn
         return conn
 
+    def close(self) -> None:
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            conn.close()
+            self._local.conn = None
+
+    def clear_cursor(self) -> None:
+        with self._conn() as c:
+            c.execute("DELETE FROM replay_cursor")
+
+    def clear_all(self) -> None:
+        """Delete all transactions and replay cursor in-place (safe on Windows when DB file is open)."""
+        with self._conn() as c:
+            c.execute("DELETE FROM txns")
+            c.execute("DELETE FROM replay_cursor")
+
     @staticmethod
     def _row(txn: Transaction) -> tuple:
         return (txn.transaction_id, txn.entity_key, to_epoch(txn.timestamp), txn.amount_inr, txn.model_dump_json())
@@ -217,6 +233,14 @@ def get_store() -> VelocityStore:
     if _store is None:
         _store = CosmosVelocityStore() if config.VELOCITY_BACKEND == "cosmos" else SqliteVelocityStore()
     return _store
+
+
+def reset_store() -> None:
+    """Close and clear the cached velocity store singleton (safe for DB resets)."""
+    global _store
+    if isinstance(_store, SqliteVelocityStore):
+        _store.close()
+    _store = None
 
 
 # --------------------------------------------------------------------------- #

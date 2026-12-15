@@ -14,9 +14,9 @@
 #        uv --version
 #      (Alternative from Anaconda Prompt:  python -m pip install uv)
 #   2. Install everything (core + tests + Gemini):
-#        uv sync --extra dev --extra gemini
+#        uv sync --extra dev --extra gemini --extra jev
 #      Optional Azure adapters (Cosmos DB, AI Search):
-#        uv sync --extra dev --extra gemini --extra azure
+#        uv sync --extra dev --extra gemini --extra jev --extra azure
 #   3. Always prefix commands with "uv run" (plain "python" may hit the
 #      Windows Store shortcut and fail).
 #
@@ -73,6 +73,13 @@ azure-functions==1.26.0
 
 # --- Tests --------------------------------------------------------------------
 pytest==9.2.0
+
+# --- Optional: TypeSafe Jev System One (uv sync --extra jev) ------------------
+# typesafe-sdk==0.7.6
+
+# --- NBFC Fraud Investigation Assistant (MCP + google-genai) ------------------
+mcp==2.3.0
+google-genai==3.8.0
 
 # --- Optional: Azure adapters (uncomment for VELOCITY_BACKEND=cosmos / RETRIEVER_BACKEND=azure)
 # azure-cosmos==4.17.1

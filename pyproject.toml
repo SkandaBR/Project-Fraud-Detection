@@ -17,12 +17,17 @@ dependencies = [
     "langsmith>=0.4",
     "streamlit>=1.40",
     "azure-functions>=1.21",
+    "mcp>=2.3.0",
+    "google-genai>=2.33.0",
 ]
 
 [project.optional-dependencies]
 azure = ["azure-cosmos>=4.7", "azure-search-documents>=11.5"]
 gemini = ["langchain-google-genai>=2.0"]
 dev = ["pytest>=8"]
+jev = [
+    "typesafe-sdk>=0.7.6 ; python_full_version >= '3.11'",
+]
 
 [tool.uv]
 package = false

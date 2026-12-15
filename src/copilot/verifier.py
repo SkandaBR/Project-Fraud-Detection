@@ -43,6 +43,10 @@ class RunEvidence:
         return (self.results.get("get_velocity_features") or [None])[-1]
 
     @property
+    def unstructured_intel(self) -> Optional[dict]:
+        return (self.results.get("get_unstructured_intel") or [None])[-1]
+
+    @property
     def sops(self) -> List[dict]:
         out: List[dict] = []
         for r in self.results.get("search_sops", []):

@@ -3,10 +3,13 @@ fallback when every LLM attempt fails (architecture.md P4). Built only from tool
 so it always passes the verifier."""
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from contracts.schemas import Evidence, InvestigationReport, SARDraft, SopCitation
 from src.copilot.verifier import RunEvidence
+
+if TYPE_CHECKING:
+    from src.copilot.jev import JevCaseAssessment, JevNexusAssessment
 
 TYPOLOGY_BY_RULE = {
     "R001_LIMIT_BREACH": "high_value_anomaly",
@@ -34,7 +37,11 @@ def _fmt_inr(v: float) -> str:
     return f"INR {v:,.0f}" if float(v).is_integer() else f"INR {v:,.2f}"
 
 
-def build_report(ev: RunEvidence) -> Tuple[InvestigationReport, Optional[SARDraft]]:
+def build_report(
+    ev: RunEvidence,
+    jev_assessment: Optional["JevCaseAssessment"] = None,
+    jev_nexus: Optional["JevNexusAssessment"] = None,
+) -> Tuple[InvestigationReport, Optional[SARDraft]]:
     txn = ev.transaction or {}
     score = ev.score or {}
     feats = ev.features or score.get("features") or {}
@@ -64,6 +71,26 @@ def build_report(ev: RunEvidence) -> Tuple[InvestigationReport, Optional[SARDraf
         )
     if quality == "below_baseline":
         factors.append(Evidence(claim="Model quality is below baseline: the model score carries no validated fraud signal.", source_tool="get_risk_score"))
+    intel = ev.unstructured_intel or {}
+    if intel.get("available"):
+        if jev_nexus is not None:
+            factors.append(
+                Evidence(
+                    claim=(
+                        f"Cross-channel unstructured intel evaluated across social, adverse media, call registry, "
+                        f"e-commerce, and expenditure feeds: Jev nexus severity {jev_nexus.nexus_severity_score:.1f}/4 "
+                        f"(primary driver: {jev_nexus.primary_driver.replace('_', ' ')})."
+                    ),
+                    source_tool="get_unstructured_intel",
+                )
+            )
+        else:
+            factors.append(
+                Evidence(
+                    claim="Unstructured OSINT dossier retrieved across social connections, adverse media, call registry, e-commerce, and expenditure shifts.",
+                    source_tool="get_unstructured_intel",
+                )
+            )
 
     if decision == "BLOCK":
         action, conf = "CONFIRM_BLOCK", "high" if source == "RULE" else "medium"
@@ -74,12 +101,29 @@ def build_report(ev: RunEvidence) -> Tuple[InvestigationReport, Optional[SARDraf
     else:
         action, conf = "RELEASE", "low"
 
+    if jev_assessment is not None:
+        typology = jev_assessment.typology
+        action = jev_assessment.recommended_action
+        conf = jev_assessment.confidence
+        if decision == "BLOCK" and action == "RELEASE":
+            action = "ESCALATE"
+
     citations = [SopCitation(chunk_id=s["chunk_id"], why_relevant=f"Guidance for {typology.replace('_', ' ')}.") for s in ev.sops[:2]]
     rules_txt = ", ".join(rule_ids) if rule_ids else "no policy rules"
+    jev_note = (
+        f" System One (Jev) classified pattern as {typology.replace('_', ' ')}."
+        if jev_assessment is not None
+        else ""
+    )
+    if jev_nexus is not None:
+        jev_note += (
+            f" Unstructured nexus severity scored {jev_nexus.nexus_severity_score:.1f}/4 "
+            f"(driver: {jev_nexus.primary_driver.replace('_', ' ')})."
+        )
     summary = (
         f"Transaction {tid} was routed to {decision} (source: {source}). It triggered {rules_txt}. "
         f"Model quality is '{quality}'. Recommended action: {action.replace('_', ' ').lower()} "
-        f"based on the matched SOP guidance; an analyst must confirm."
+        f"based on the matched SOP guidance; an analyst must confirm.{jev_note}"
     )
     report = InvestigationReport(
         transaction_id=tid, summary=summary, risk_factors=factors, sop_citations=citations,

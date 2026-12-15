@@ -103,6 +103,12 @@ class CaseStore:
         rows = self._conn.execute("SELECT decision, status, COUNT(*) n FROM cases GROUP BY decision, status").fetchall()
         return {f"{r['decision']}/{r['status']}": r["n"] for r in rows}
 
+    def clear(self) -> None:
+        """Delete all cases and SAR filings in-place (safe on Windows when DB file is open)."""
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM sar_submissions")
+            self._conn.execute("DELETE FROM cases")
+
 
 _store: Optional[CaseStore] = None
 
@@ -114,4 +120,12 @@ def get_case_store() -> CaseStore:
     return _store
 
 
-__all__ = ["CaseStore", "get_case_store", "case_id_for"]
+def reset_case_store() -> None:
+    """Close and clear the cached case store singleton (safe for DB resets)."""
+    global _store
+    if _store is not None:
+        _store._conn.close()
+        _store = None
+
+
+__all__ = ["CaseStore", "get_case_store", "reset_case_store", "case_id_for"]

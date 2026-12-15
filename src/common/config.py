@@ -51,7 +51,7 @@ SERVICE_MODE = env("SERVICE_MODE", "local")
 INGESTION_URL = env("INGESTION_URL", "http://localhost:7071")
 SCORING_URL = env("SCORING_URL", "http://localhost:7072")
 
-# Module 3 — LLM. provider: "foundry" (Azure OpenAI v1 endpoint), "gemini", or "none" (template mode)
+# Module 3 — LLM. provider: "foundry" (Azure OpenAI v1), "openrouter", "gemini", or "none" (template mode)
 LLM_PROVIDER = env("LLM_PROVIDER", "none")
 FOUNDRY_ENDPOINT = env("FOUNDRY_ENDPOINT")  # e.g. https://<resource>.openai.azure.com
 FOUNDRY_API_KEY = env("FOUNDRY_API_KEY")
@@ -60,6 +60,18 @@ FOUNDRY_MODEL_JUNIOR = env("FOUNDRY_MODEL_JUNIOR", "gpt-4.1-mini")
 GEMINI_API_KEY = None if (env("GOOGLE_API_KEY") or "").startswith("PASTE_") else env("GOOGLE_API_KEY")
 GEMINI_MODEL_SENIOR = env("GEMINI_MODEL_SENIOR", "gemini-4-hydrogen")  # free tier (Dec 2026)
 GEMINI_MODEL_JUNIOR = env("GEMINI_MODEL_JUNIOR", "gemini-3.5-flash-lite")  # free tier (Dec 2026)
+OPENROUTER_API_KEY = None if (env("OPENROUTER_API_KEY") or "").startswith("PASTE_") else env("OPENROUTER_API_KEY")
+OPENROUTER_MODEL_SENIOR = env("OPENROUTER_MODEL_SENIOR", "openai/gpt-4.1-mini")
+OPENROUTER_MODEL_JUNIOR = env("OPENROUTER_MODEL_JUNIOR", "google/gemini-2.5-flash-lite")
+
+# Module 3 — TypeSafe Jev System One classifier (optional extra: `uv sync --extra jev`)
+# Uses TYPESAFE_API_KEY (https://api.typesafe.ai) or falls back to OPENROUTER_API_KEY (https://openrouter.ai/api).
+JEV_ENABLED = (env("JEV_ENABLED", "true") or "true").lower() not in ("0", "false", "no")
+TYPESAFE_API_KEY = None if (env("TYPESAFE_API_KEY") or "").startswith("PASTE_") else env("TYPESAFE_API_KEY")
+JEV_BASE_URL = env("JEV_BASE_URL")
+JEV_MODEL = env("JEV_MODEL")
+JEV_TIMEOUT = float(env("JEV_TIMEOUT", "10.0"))
+JEV_INJECTION_THRESHOLD = float(env("JEV_INJECTION_THRESHOLD", "0.75"))
 
 # Retrieval: "local" BM25 over docs/sops, or "azure" (Azure AI Search Free tier)
 RETRIEVER_BACKEND = env("RETRIEVER_BACKEND", "local")
@@ -71,6 +83,7 @@ AZURE_SEARCH_INDEX = env("AZURE_SEARCH_INDEX", "fraud-sops")
 # Copilot state
 CASE_DB_PATH = Path(env("CASE_DB_PATH", str(DATA_DIR / "cases.db")))
 CHECKPOINT_DB_PATH = Path(env("CHECKPOINT_DB_PATH", str(DATA_DIR / "checkpoints.db")))
+INTEL_PATH = Path(env("UNSTRUCTURED_INTEL_PATH", str(DATA_DIR / "unstructured_intel.json")))
 
 # Guardrail budgets (architecture.md P5/P8)
 MAX_TOOL_CALLS = int(env("MAX_TOOL_CALLS", "8"))

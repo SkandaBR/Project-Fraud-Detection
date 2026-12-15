@@ -149,7 +149,12 @@ class InvestigateRequest(BaseModel):
 class Evidence(BaseModel):
     claim: str = Field(description="One factual statement supporting the assessment.")
     source_tool: Literal[
-        "get_transaction", "get_velocity_features", "get_risk_score", "search_sops", "get_entity_history"
+        "get_transaction",
+        "get_velocity_features",
+        "get_risk_score",
+        "search_sops",
+        "get_entity_history",
+        "get_unstructured_intel",
     ]
 
 
@@ -185,6 +190,9 @@ class InvestigateResponse(BaseModel):
     verifier_notes: List[str] = Field(default_factory=list)
     tool_calls_used: int = 0
     guardrail_events: List[str] = Field(default_factory=list)
+    jev_assessment: Optional[dict] = None
+    jev_l1: Optional[dict] = None
+    jev_nexus: Optional[dict] = None
 
 
 class SARApproval(BaseModel):

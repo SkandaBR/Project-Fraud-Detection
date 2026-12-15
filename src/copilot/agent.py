@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from contracts.schemas import InvestigateRequest, InvestigateResponse, InvestigationReport, SARDraft, ScoreResponse
 from src.common import clients, config
-from src.copilot import guardrails, llm, template
+from src.copilot import guardrails, jev, llm, template
 from src.copilot.case_store import case_id_for, get_case_store
 from src.copilot.tools import CASE_CONTEXT, TOOLS
 from src.copilot.tracing import run_config
@@ -34,7 +34,7 @@ from src.copilot.verifier import collect_evidence, verify
 
 SYSTEM_PROMPT = (config.ROOT / "src" / "copilot" / "prompts" / "system.md").read_text(encoding="utf-8")
 CASE_START = "case_start"
-CORE_TOOLS = ("get_transaction", "get_velocity_features", "get_risk_score")
+CORE_TOOLS = ("get_transaction", "get_velocity_features", "get_risk_score", "get_unstructured_intel")
 
 
 class RateLimitExceeded(RuntimeError):
@@ -68,6 +68,9 @@ class CaseState(TypedDict, total=False):
     plan: Optional[dict]
     report: Optional[dict]
     sar: Optional[dict]
+    jev_assessment: Optional[dict]
+    jev_l1: Optional[dict]
+    jev_nexus: Optional[dict]
     verifier_notes: List[str]
     verifier_passed: bool
     loop_count: int
@@ -103,7 +106,7 @@ def _answered_only(messages: List[BaseMessage]) -> List[BaseMessage]:
 def _short_error(exc: Exception) -> str:
     """Exception type + first line of the message, API keys masked, for the analyst-visible event log."""
     msg = str(exc).splitlines()[0] if str(exc) else ""
-    for secret in (config.GEMINI_API_KEY, config.FOUNDRY_API_KEY):
+    for secret in (config.GEMINI_API_KEY, config.FOUNDRY_API_KEY, config.TYPESAFE_API_KEY, config.OPENROUTER_API_KEY):
         if secret:
             msg = msg.replace(secret, "[KEY]")
     return f"{type(exc).__name__}: {msg[:300]}"
@@ -116,9 +119,10 @@ def _call(name: str, **args) -> dict:
 # -------------------------------------------------------------------- nodes -- #
 def input_guard(state: CaseState) -> dict:
     events, question = [], state.get("analyst_question")
-    flags = guardrails.detect_injection(question)
-    if flags:
-        events.append(f"L1: analyst text contained instruction-override patterns {flags}; question dropped.")
+    blocked, event, l1_detail = guardrails.check_l1_detailed(question)
+    if blocked:
+        if event:
+            events.append(event)
         question = None
     text = f"Investigate transaction {state['case_txn_id']}."
     if question:
@@ -130,6 +134,9 @@ def input_guard(state: CaseState) -> dict:
         "loop_count": 0,
         "report": None,
         "sar": None,
+        "jev_assessment": None,
+        "jev_l1": l1_detail,
+        "jev_nexus": None,
         "verifier_notes": [],
         "mode": "llm" if llm.llm_available() else "template",
     }
@@ -205,23 +212,69 @@ def budget_exhausted(state: CaseState) -> dict:
 def report(state: CaseState) -> dict:
     msgs = _since_case_start(state["messages"])
     ev = collect_evidence(msgs)
+    jev_ass = jev.classify_case(ev) if (ev.transaction and ev.score) else None
+    jev_dict = jev_ass.model_dump() if jev_ass else None
+    jev_nex = (
+        jev.analyze_unstructured_nexus(ev.unstructured_intel, ev.transaction, ev.score)
+        if (ev.unstructured_intel and ev.unstructured_intel.get("available"))
+        else None
+    )
+    jev_nex_dict = jev_nex.model_dump() if jev_nex else None
+    jev_events: List[str] = []
+    if jev_ass and (ev.score or {}).get("decision") == "BLOCK" and jev_ass.recommended_action == "RELEASE":
+        jev_events.append("L4 (Jev): RELEASE is not allowed for a BLOCK decision; overridden to ESCALATE.")
+
     if state.get("mode") == "llm":
         runner = llm.structured(CopilotOutput, tier="senior")
-        try:
-            out: CopilotOutput = runner.invoke(
-                [_system(state), *_answered_only(msgs),
-                 HumanMessage("Now write the InvestigationReport (and a SARDraft only if recommending CONFIRM_BLOCK or ESCALATE). "
-                              "Use only facts from the tool results above; cite SOP chunk_ids exactly.")]
+        prompt = (
+            "Now write the InvestigationReport (and a SARDraft only if recommending CONFIRM_BLOCK or ESCALATE). "
+            "Use only facts from the tool results above; cite SOP chunk_ids exactly."
+        )
+        if jev_ass is not None:
+            prompt += (
+                f"\nSystem One (Jev) classification prior (advisory; obey all hard rules above): "
+                f"typology={jev_ass.typology} (conf={jev_ass.typology_confidence:.2f}), "
+                f"recommended_action={jev_ass.recommended_action} (conf={jev_ass.action_confidence:.2f}), "
+                f"confidence={jev_ass.confidence}, needs_sar_prob={jev_ass.needs_sar_prob:.2f}."
             )
-            return {"report": out.report.model_dump(), "sar": out.sar_draft.model_dump() if out.sar_draft else None}
+        if jev_nex is not None:
+            prompt += (
+                f"\nSystem One (Jev) unstructured nexus prior: severity={jev_nex.nexus_severity_score:.1f}/4, "
+                f"primary_driver={jev_nex.primary_driver}, social_p={jev_nex.social_nexus_prob:.2f}, "
+                f"adverse_media_p={jev_nex.adverse_media_prob:.2f}, call_registry_p={jev_nex.call_registry_prob:.2f}, "
+                f"ecommerce_p={jev_nex.ecommerce_layering_prob:.2f}, spend_shift_p={jev_nex.expenditure_shift_prob:.2f}."
+            )
+        try:
+            out: CopilotOutput = runner.invoke([_system(state), *_answered_only(msgs), HumanMessage(prompt)])
+            return {
+                "report": out.report.model_dump(),
+                "sar": out.sar_draft.model_dump() if out.sar_draft else None,
+                "jev_assessment": jev_dict,
+                "jev_nexus": jev_nex_dict,
+            }
         except Exception as exc:  # noqa: BLE001 - P4 fallback: deterministic, grounded report
             event = f"P4: LLM report failed ({_short_error(exc)}); switched to template report."
             if any(t not in ev.tools_called for t in CORE_TOOLS) or "search_sops" not in ev.tools_called:
                 return {"report": None, "sar": None, "mode": "template", "guardrail_events": [event]}  # gather evidence first
-            rep, sar = template.build_report(ev)
-            return {"report": rep.model_dump(), "sar": sar.model_dump() if sar else None, "mode": "template", "guardrail_events": [event]}
-    rep, sar = template.build_report(ev)
-    return {"report": rep.model_dump(), "sar": sar.model_dump() if sar else None}
+            rep, sar = template.build_report(ev, jev_assessment=jev_ass, jev_nexus=jev_nex)
+            return {
+                "report": rep.model_dump(),
+                "sar": sar.model_dump() if sar else None,
+                "jev_assessment": jev_dict,
+                "jev_nexus": jev_nex_dict,
+                "mode": "template",
+                "guardrail_events": [event, *jev_events],
+            }
+    rep, sar = template.build_report(ev, jev_assessment=jev_ass, jev_nexus=jev_nex)
+    out_state: dict = {
+        "report": rep.model_dump(),
+        "sar": sar.model_dump() if sar else None,
+        "jev_assessment": jev_dict,
+        "jev_nexus": jev_nex_dict,
+    }
+    if jev_events:
+        out_state["guardrail_events"] = jev_events
+    return out_state
 
 
 def verifier(state: CaseState) -> dict:
@@ -285,12 +338,25 @@ def build_graph(checkpointer=None):
     return g.compile(checkpointer=checkpointer)
 
 
+_CHECKPOINT_CONN: Optional[sqlite3.Connection] = None
+
+
 @lru_cache(maxsize=1)
 def get_graph():
+    global _CHECKPOINT_CONN
     from langgraph.checkpoint.sqlite import SqliteSaver
 
-    conn = sqlite3.connect(config.CHECKPOINT_DB_PATH, check_same_thread=False)
-    return build_graph(SqliteSaver(conn))
+    _CHECKPOINT_CONN = sqlite3.connect(config.CHECKPOINT_DB_PATH, check_same_thread=False)
+    return build_graph(SqliteSaver(_CHECKPOINT_CONN))
+
+
+def reset_graph_cache() -> None:
+    """Close checkpoint SQLite connection and clear cached compiled graph."""
+    global _CHECKPOINT_CONN
+    get_graph.cache_clear()
+    if _CHECKPOINT_CONN is not None:
+        _CHECKPOINT_CONN.close()
+        _CHECKPOINT_CONN = None
 
 
 # --------------------------------------------------------------- public API -- #
@@ -318,6 +384,9 @@ def _response(cid: str, state: dict) -> InvestigateResponse:
         verifier_notes=state.get("verifier_notes", []),
         tool_calls_used=_tool_calls_used(state["messages"]),
         guardrail_events=state.get("guardrail_events", []),
+        jev_assessment=state.get("jev_assessment"),
+        jev_l1=state.get("jev_l1"),
+        jev_nexus=state.get("jev_nexus"),
     )
 
 

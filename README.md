@@ -44,7 +44,9 @@ tools, verifier and guardrails, with a deterministic report. To use a model:
 | Provider | Settings |
 |---|---|
 | Microsoft Foundry (architecture default) | `LLM_PROVIDER=foundry`, `FOUNDRY_ENDPOINT`, `FOUNDRY_API_KEY`, model deployment names |
+| OpenRouter (chat LLM) | `LLM_PROVIDER=openrouter`, `OPENROUTER_API_KEY` |
 | Gemini free tier | `uv sync --extra gemini`, `LLM_PROVIDER=gemini`, `GOOGLE_API_KEY` |
+| TypeSafe Jev (System One L1 + classification) | `uv sync --extra jev`, `TYPESAFE_API_KEY` or `OPENROUTER_API_KEY` (falls back cleanly when unset) |
 
 LangSmith: `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY`. Traces are PII-masked before upload
 (`src/copilot/tracing.py`). `uv run python -m tests.evals.run_evals --langsmith` logs a dataset + experiment.

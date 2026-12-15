@@ -1,10 +1,11 @@
 """LLM factory with retry + fallback (architecture.md P4) and model routing (P12).
 
 LLM_PROVIDER:
-  foundry -> ChatOpenAI against the Microsoft Foundry / Azure OpenAI v1 endpoint
-             (base_url = <FOUNDRY_ENDPOINT>/openai/v1) — the openai SDK under the hood.
-  gemini  -> ChatGoogleGenerativeAI (optional extra: `uv sync --extra gemini`).
-  none    -> no LLM; the copilot runs in deterministic template mode.
+  foundry    -> ChatOpenAI against the Microsoft Foundry / Azure OpenAI v1 endpoint
+                (base_url = <FOUNDRY_ENDPOINT>/openai/v1) — the openai SDK under the hood.
+  openrouter -> ChatOpenAI against OpenRouter (https://openrouter.ai/api/v1).
+  gemini     -> ChatGoogleGenerativeAI (optional extra: `uv sync --extra gemini`).
+  none       -> no LLM; the copilot runs in deterministic template mode.
 """
 from __future__ import annotations
 
@@ -37,6 +38,18 @@ def _chat(tier: Tier) -> Optional[BaseChatModel]:
                 temperature=0,
                 timeout=60,
                 max_retries=0,  # retries handled by .with_retry below
+            )
+        if provider == "openrouter" and config.OPENROUTER_API_KEY:
+            from langchain_openai import ChatOpenAI
+
+            model = config.OPENROUTER_MODEL_SENIOR if tier == "senior" else config.OPENROUTER_MODEL_JUNIOR
+            return ChatOpenAI(
+                model=model,
+                base_url="https://openrouter.ai/api/v1",
+                api_key=config.OPENROUTER_API_KEY,
+                temperature=0,
+                timeout=60,
+                max_retries=0,
             )
         if provider == "gemini" and config.GEMINI_API_KEY:
             from langchain_google_genai import ChatGoogleGenerativeAI
