@@ -109,48 +109,75 @@ _LIFE_EVENT_PRESETS = {
 def _render_glossary() -> None:
     st.divider()
     st.caption(
-        r"**\* Legend & Glossary:** "
-        "**M1** = Ingestion & point-in-time activity history (zero future leakage) · "
-        "**M2** = 6 deterministic bank rules + LightGBM ML scorer · "
-        "**Jev / System One / Noul** = TypeSafe fast-reasoning AI (yes/no probability `Noul`, classification `Choice`, severity `Score 0–4`) · "
-        "**L1 / L4 / L5** = Guardrail locks (`L1` blocks prompt-override tricks; `L4` masks PII & keeps `BLOCK` from auto-releasing; `L5` requires human SAR approval) · "
-        "**Z-score** = Std. deviations above/below customer's normal amount · "
-        "**SHAP / AUC-PR / ROC-AUC** = Model risk-factor explanation & accuracy metrics · "
-        "**CDR** = Call Detail Record · "
-        "**P2P / P2M** = Person-to-Person / Person-to-Merchant UPI transfer · "
-        "**SOP** = Bank Fraud/AML Standard Operating Procedure · "
-        "**SAR / STR** = Suspicious Activity / Transaction Report."
+        r"**\* Quick Glossary (Plain English):** "
+        "**M1** = Memory of past payments (no future peeking) · "
+        "**M2** = 6 bank rules + ML risk score · "
+        "**Z-score** = `(This Payment - Past Avg) / Past Spread` (0 if <5 past payments) · "
+        "**Jev / Noul / System One** = Fast AI that gives yes/no odds, picks fraud type & scores 0–4 risk · "
+        "**L1 / L4 / L5** = Safety locks (L1 stops trick prompts, L4 hides private info & protects Blocks, L5 needs human SAR sign-off) · "
+        "**SHAP / AUC-PR / ROC-AUC** = Why the ML model flagged it & accuracy scores · "
+        "**CDR** = Call log · "
+        "**P2P / P2M** = Person / Merchant payment · "
+        "**SOP** = Bank rulebook · "
+        "**SAR / STR** = Suspicious transaction report."
     )
 
 
-def _render_sender_sidebar(entity_key: str, current_amt: float | None = None, as_of: datetime | None = None) -> None:
-    """Append the chosen Sender ID's prior spend stats & live amt_zscore_entity math to Analyst Session."""
+def _render_m1_math_caption(entity_key: str, current_amt: float, as_of: datetime | None, container=None) -> None:
+    """Display the exact point-in-time M1 (ts < as_of) formula and live Z-score math."""
+    target = container or st
+    target.caption("**Formula:** `Z-score = (This Payment - Past Avg) / Past Spread` *(uses only earlier payments)*")
     if not hasattr(vel_store, "get_entity_stats"):
         return
     stats = vel_store.get_entity_stats(entity_key, before=as_of)
+    n = stats["prior_count"]
+    if n == 0:
+        target.caption("Live M1 (`ts < as_of`): no earlier payments -> `Z-score = 0.0`.")
+        return
+    raw_std = stats.get("raw_std", stats["std"])
+    raw_mean = stats.get("raw_mean", stats["mean"])
+    if n < 5 or raw_std <= 1e-9:
+        target.caption(f"Live M1 ({n} earlier payments): `Z-score = 0.0` (needs >= 5 earlier payments)")
+    else:
+        z = (current_amt - raw_mean) / raw_std
+        target.caption(
+            f"**Live M1 ({n:,} earlier payments):** "
+            f"`({current_amt:,.0f} - {stats['mean']:,.2f}) / {stats['std']:,.2f} = {z:.4f}`"
+        )
+
+
+def _render_sender_sidebar(
+    entity_key: str,
+    current_amt: float | None = None,
+    as_of: datetime | None = None,
+    features=None,
+) -> None:
+    """Append the chosen Sender ID's 5 M1 stats, prior spend baseline & Z-score math to Analyst Session."""
+    if not hasattr(vel_store, "get_entity_stats"):
+        return
+    stats = vel_store.get_entity_stats(entity_key, before=as_of)
+    if features is not None:
+        fd = features.model_dump() if hasattr(features, "model_dump") else dict(features)
+    else:
+        fd = vel_store.get_features(entity_key, as_of or datetime.now(timezone.utc), float(current_amt or 0.0)).model_dump()
     with st.sidebar:
         st.divider()
-        st.subheader("Chosen Sender Baseline")
+        st.subheader("M1\\* Sender Baseline (5 Stats)")
         st.caption(f"**Entity:** `{entity_key}`")
+        r1a, r1b, r1c = st.columns(3)
+        r1a.metric("1h txns", fd["txn_count_1h"])
+        r1b.metric("24h txns", fd["txn_count_24h"])
+        r1c.metric("Z-score*", fd["amt_zscore_entity"])
+        r2a, r2b = st.columns(2)
+        r2a.metric("24h spend", f"INR {fd['amt_sum_24h']:,.0f}")
+        r2b.metric("Prior txns", f"{fd['prior_txn_count']:,}")
         n = stats["prior_count"]
         if n == 0:
             st.caption("No prior transactions on file (`Z-score = 0.0`).")
             return
-        m1, m2 = st.columns(2)
-        m1.metric("Prior txns", f"{n:,}")
-        m2.metric("Prior avg", f"INR {stats['mean']:,.0f}")
-        st.caption(f"Std-dev: `INR {stats['std']:,.2f}` · Range: `INR {stats['min']:,.0f} – {stats['max']:,.0f}`")
+        st.caption(f"Avg: `INR {stats['mean']:,.0f}` · Spread: `INR {stats['std']:,.2f}` · Range: `INR {stats['min']:,.0f}–{stats['max']:,.0f}`")
         if current_amt is not None:
-            raw_std = stats.get("raw_std", stats["std"])
-            raw_mean = stats.get("raw_mean", stats["mean"])
-            if n < 5 or raw_std <= 1e-9:
-                st.caption("`amt_zscore_entity = 0.0` (needs >= 5 priors with non-zero std-dev)")
-            else:
-                z = (current_amt - raw_mean) / raw_std
-                st.caption(
-                    f"**`amt_zscore_entity` math:**\n"
-                    f"`({current_amt:,.0f} - {stats['mean']:,.2f}) / {stats['std']:,.2f} = {z:.4f}`"
-                )
+            _render_m1_math_caption(entity_key, current_amt, as_of, container=st)
 
 
 # -------------------------------------------- Cloud First-Boot Auto-Seed -- #
@@ -293,6 +320,7 @@ if source_mode == "Simulate New Transaction":
                     "amount_inr": sim_amt,
                     "fraud_score": sim_score.fraud_score,
                     "entity_key": sim_txn.entity_key,
+                    "features": sim_feats.model_dump(mode="json"),
                 }
                 st.session_state.pop("active_sim_case_id", None)
             else:
@@ -303,12 +331,24 @@ if source_mode == "Simulate New Transaction":
 
     approved_info = st.session_state.get("approved_only_txn")
     if approved_info and not st.session_state.get("active_sim_case_id"):
-        _render_sender_sidebar(approved_info["entity_key"], current_amt=float(approved_info["amount_inr"]))
+        af = approved_info.get("features")
+        as_of_dt = datetime.fromisoformat(af["as_of"]) if af else None
+        _render_sender_sidebar(approved_info["entity_key"], current_amt=float(approved_info["amount_inr"]), as_of=as_of_dt, features=af)
         st.success(
             f"**{approved_info['transaction_id']}** (`INR {approved_info['amount_inr']:,.0f}`, `{approved_info['entity_key']}`) "
             f"-> **APPROVE** (risk score `{approved_info['fraud_score']}`). "
             f"Outside Jev's investigation ambit: payment cleared automatically with zero unstructured lookup or AI latency."
         )
+        af = approved_info.get("features")
+        if af:
+            st.markdown("**M1\\* Point-in-Time Activity (Zero Future Leakage)**")
+            a1, a2, a3, a4, a5 = st.columns(5)
+            a1.metric("1h txns", af["txn_count_1h"])
+            a2.metric("24h txns", af["txn_count_24h"])
+            a3.metric("24h spend", f"INR {af['amt_sum_24h']:,.0f}")
+            a4.metric("Prior txns", f"{af['prior_txn_count']:,}")
+            a5.metric("Z-score*", af["amt_zscore_entity"])
+            _render_m1_math_caption(approved_info["entity_key"], float(approved_info["amount_inr"]), datetime.fromisoformat(af["as_of"]))
         _render_glossary()
         st.stop()
 
@@ -352,7 +392,7 @@ else:
 case = store.get_case(case_id)
 score = ScoreResponse.model_validate_json(case["score_json"])
 txn = clients.fetch_transaction(score.transaction_id)
-_render_sender_sidebar(score.features.entity_key, current_amt=float(case["amount_inr"]), as_of=score.features.as_of)
+_render_sender_sidebar(score.features.entity_key, current_amt=float(case["amount_inr"]), as_of=score.features.as_of, features=score.features)
 
 if score.decision == "BLOCK":
     st.error(f"**In Jev's Ambit — {case_id} · BLOCK ({score.decision_source})** · INR {case['amount_inr']:,.0f} · Entity `{score.features.entity_key}`")
@@ -379,12 +419,16 @@ with s_mid:
     if score.reason_codes:
         st.dataframe(pd.DataFrame([r.model_dump() for r in score.reason_codes]), hide_index=True, height=130)
 with s_right:
-    st.markdown("**Point-in-Time Velocity**")
+    st.markdown("**M1\\* Point-in-Time Activity**")
     f = score.features
     v1, v2, v3 = st.columns(3)
-    v1.metric("1h", f.txn_count_1h)
-    v2.metric("24h", f.txn_count_24h)
+    v1.metric("1h txns", f.txn_count_1h)
+    v2.metric("24h txns", f.txn_count_24h)
     v3.metric("Z-score*", f.amt_zscore_entity)
+    v4, v5 = st.columns(2)
+    v4.metric("Prior txns", f"{f.prior_txn_count:,}")
+    v5.metric("24h spend", f"INR {f.amt_sum_24h:,.0f}")
+    _render_m1_math_caption(f.entity_key, float(case["amount_inr"]), f.as_of)
 
 
 # ------------------ Unstructured Context Card + Live Life-Event Insertion ----- #
