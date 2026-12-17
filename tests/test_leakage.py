@@ -47,6 +47,16 @@ def test_offline_matches_online(scenarios):
         assert f.amt_zscore_entity == pytest.approx(r.amt_zscore_entity, abs=1e-3)
 
 
+def test_entity_stats_matches_zscore(scenarios):
+    s = scenarios["extreme_outlier_block"]
+    store = get_store()
+    f = store.get_features(s.target.entity_key, s.target.timestamp, s.target.amount_inr)
+    st = store.get_entity_stats(s.target.entity_key, before=s.target.timestamp)
+    assert st["prior_count"] == f.prior_txn_count == 10
+    assert st["raw_std"] > 0
+    assert (s.target.amount_inr - st["raw_mean"]) / st["raw_std"] == pytest.approx(f.amt_zscore_entity, rel=1e-4)
+
+
 @pytest.mark.skipif(not config.DATA_PATH.exists(), reason="UPI CSV not present")
 def test_offline_has_no_label_dependency():
     from src.ingestion.loader import load_upi

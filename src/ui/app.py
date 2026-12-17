@@ -123,6 +123,36 @@ def _render_glossary() -> None:
     )
 
 
+def _render_sender_sidebar(entity_key: str, current_amt: float | None = None, as_of: datetime | None = None) -> None:
+    """Append the chosen Sender ID's prior spend stats & live amt_zscore_entity math to Analyst Session."""
+    if not hasattr(vel_store, "get_entity_stats"):
+        return
+    stats = vel_store.get_entity_stats(entity_key, before=as_of)
+    with st.sidebar:
+        st.divider()
+        st.subheader("Chosen Sender Baseline")
+        st.caption(f"**Entity:** `{entity_key}`")
+        n = stats["prior_count"]
+        if n == 0:
+            st.caption("No prior transactions on file (`Z-score = 0.0`).")
+            return
+        m1, m2 = st.columns(2)
+        m1.metric("Prior txns", f"{n:,}")
+        m2.metric("Prior avg", f"INR {stats['mean']:,.0f}")
+        st.caption(f"Std-dev: `INR {stats['std']:,.2f}` · Range: `INR {stats['min']:,.0f} – {stats['max']:,.0f}`")
+        if current_amt is not None:
+            raw_std = stats.get("raw_std", stats["std"])
+            raw_mean = stats.get("raw_mean", stats["mean"])
+            if n < 5 or raw_std <= 1e-9:
+                st.caption("`amt_zscore_entity = 0.0` (needs >= 5 priors with non-zero std-dev)")
+            else:
+                z = (current_amt - raw_mean) / raw_std
+                st.caption(
+                    f"**`amt_zscore_entity` math:**\n"
+                    f"`({current_amt:,.0f} - {stats['mean']:,.2f}) / {stats['std']:,.2f} = {z:.4f}`"
+                )
+
+
 # -------------------------------------------- Cloud First-Boot Auto-Seed -- #
 if (
     not store.list_cases(limit=1)
@@ -273,6 +303,7 @@ if source_mode == "Simulate New Transaction":
 
     approved_info = st.session_state.get("approved_only_txn")
     if approved_info and not st.session_state.get("active_sim_case_id"):
+        _render_sender_sidebar(approved_info["entity_key"], current_amt=float(approved_info["amount_inr"]))
         st.success(
             f"**{approved_info['transaction_id']}** (`INR {approved_info['amount_inr']:,.0f}`, `{approved_info['entity_key']}`) "
             f"-> **APPROVE** (risk score `{approved_info['fraud_score']}`). "
@@ -283,6 +314,8 @@ if source_mode == "Simulate New Transaction":
 
     case_id = st.session_state.get("active_sim_case_id")
     if not case_id:
+        if sim_sender.strip():
+            _render_sender_sidebar(f"VPA:{sim_sender.strip()}", current_amt=float(sim_amt))
         st.info("Submit a transaction above. Only `REVIEW` or `BLOCK` alerts enter Jev's ambit and reveal the investigation workspace.")
         _render_glossary()
         st.stop()
@@ -319,6 +352,7 @@ else:
 case = store.get_case(case_id)
 score = ScoreResponse.model_validate_json(case["score_json"])
 txn = clients.fetch_transaction(score.transaction_id)
+_render_sender_sidebar(score.features.entity_key, current_amt=float(case["amount_inr"]), as_of=score.features.as_of)
 
 if score.decision == "BLOCK":
     st.error(f"**In Jev's Ambit — {case_id} · BLOCK ({score.decision_source})** · INR {case['amount_inr']:,.0f} · Entity `{score.features.entity_key}`")

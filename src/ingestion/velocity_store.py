@@ -168,6 +168,36 @@ class SqliteVelocityStore:
     def get_features(self, entity_key: str, as_of: datetime, amount: float) -> VelocityFeatures:
         return features_from_aggregates(entity_key, as_of, amount, self._aggregates(entity_key, to_epoch(as_of)))
 
+    def get_entity_stats(self, entity_key: str, before: Optional[datetime] = None) -> dict:
+        """Return prior count, mean, std, min, and max amounts for `entity_key` (strictly before `before` if set)."""
+        c = self._conn()
+        if before is not None:
+            row = c.execute(
+                "SELECT COUNT(*), COALESCE(SUM(amount),0), COALESCE(SUM(amount*amount),0), MIN(amount), MAX(amount) "
+                "FROM txns WHERE entity_key=? AND ts<?",
+                (entity_key, to_epoch(before)),
+            ).fetchone()
+        else:
+            row = c.execute(
+                "SELECT COUNT(*), COALESCE(SUM(amount),0), COALESCE(SUM(amount*amount),0), MIN(amount), MAX(amount) "
+                "FROM txns WHERE entity_key=?",
+                (entity_key,),
+            ).fetchone()
+        n, s, q, lo, hi = int(row[0]), float(row[1]), float(row[2]), row[3], row[4]
+        mean = s / n if n > 0 else 0.0
+        var = max(q / n - mean * mean, 0.0) if n > 0 else 0.0
+        std = math.sqrt(var)
+        return {
+            "entity_key": entity_key,
+            "prior_count": n,
+            "mean": round(mean, 2),
+            "std": round(std, 2),
+            "raw_mean": mean,
+            "raw_std": std,
+            "min": round(float(lo), 2) if lo is not None else 0.0,
+            "max": round(float(hi), 2) if hi is not None else 0.0,
+        }
+
     def get_entity_history(self, entity_key: str, before: datetime, limit: int = 20) -> List[Transaction]:
         rows = self._conn().execute(
             "SELECT payload FROM txns WHERE entity_key=? AND ts<? ORDER BY ts DESC LIMIT ?",
