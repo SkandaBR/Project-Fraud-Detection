@@ -116,15 +116,18 @@ class JevNexusAssessment(BaseModel):
 
 def _effective_config() -> tuple[Optional[str], Optional[str], str]:
     """Return (api_key, base_url, model), preferring direct TypeSafe key then OpenRouter."""
-    if config.TYPESAFE_API_KEY:
-        base_url = config.JEV_BASE_URL
+    ts_key = config.TYPESAFE_API_KEY or config.st_secret("TYPESAFE_API_KEY")
+    or_key = config.OPENROUTER_API_KEY or config.st_secret("OPENROUTER_API_KEY")
+    base_url = config.JEV_BASE_URL or config.st_secret("JEV_BASE_URL")
+    jev_model = config.JEV_MODEL or config.st_secret("JEV_MODEL")
+    if ts_key:
         default_model = "~typesafe/jev-latest" if (base_url and "openrouter.ai" in base_url) else "jev-latest"
-        return config.TYPESAFE_API_KEY, base_url, config.JEV_MODEL or default_model
-    if config.OPENROUTER_API_KEY:
-        base_url = config.JEV_BASE_URL or "https://openrouter.ai/api"
-        default_model = "~typesafe/jev-latest" if "openrouter.ai" in base_url else "jev-latest"
-        return config.OPENROUTER_API_KEY, base_url, config.JEV_MODEL or default_model
-    return None, config.JEV_BASE_URL, config.JEV_MODEL or "jev-latest"
+        return ts_key, base_url, jev_model or default_model
+    if or_key:
+        eff_base = base_url or "https://openrouter.ai/api"
+        default_model = "~typesafe/jev-latest" if "openrouter.ai" in eff_base else "jev-latest"
+        return or_key, eff_base, jev_model or default_model
+    return None, base_url, jev_model or "jev-latest"
 
 
 def jev_available() -> bool:

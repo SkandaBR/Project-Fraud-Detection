@@ -19,15 +19,14 @@ dependencies = [
     "azure-functions>=1.21",
     "mcp>=2.3.0",
     "google-genai>=2.33.0",
+    "typesafe-sdk>=0.7.6 ; python_full_version >= '3.11'",
 ]
 
 [project.optional-dependencies]
 azure = ["azure-cosmos>=4.7", "azure-search-documents>=11.5"]
 gemini = ["langchain-google-genai>=2.0"]
 dev = ["pytest>=8"]
-jev = [
-    "typesafe-sdk>=0.7.6 ; python_full_version >= '3.11'",
-]
+jev = []
 
 [tool.uv]
 package = false

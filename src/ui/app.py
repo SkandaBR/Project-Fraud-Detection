@@ -142,6 +142,17 @@ elif not config.INTEL_PATH.exists() and config.DATA_PATH.exists() and not st.ses
     intel_gen.generate()
 
 
+def _jev_status_label() -> str:
+    if jev.jev_available():
+        return f"on ({jev._effective_config()[2]})"
+    if not config.JEV_ENABLED:
+        return "off (JEV_ENABLED=false)"
+    api_key, _, _ = jev._effective_config()
+    if not api_key:
+        return "off (missing API key in Secrets)"
+    return "off (typesafe-sdk missing — use Python >= 3.11)"
+
+
 # ------------------------------------------------------- Sidebar (Setup/Status) -- #
 with st.sidebar:
     st.header("Analyst Session")
@@ -150,7 +161,7 @@ with st.sidebar:
 
     st.caption(
         f"**Copilot:** {'LLM (' + config.LLM_PROVIDER + ')' if llm.llm_available() else 'Template'} · "
-        f"**Jev\\*:** {'on' if jev.jev_available() else 'off'} · "
+        f"**Jev\\*:** {_jev_status_label()} · "
         f"**Tracing:** {'on' if tracing_enabled() else 'off'}"
     )
     if config.MODEL_META_PATH.exists():

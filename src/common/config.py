@@ -22,10 +22,8 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 
-def env(name: str, default: str | None = None) -> str | None:
-    value = os.environ.get(name)
-    if value not in (None, ""):
-        return value
+def st_secret(name: str) -> str | None:
+    """Read a key from Streamlit `st.secrets` when running inside a Streamlit app."""
     import sys
 
     if "streamlit" in sys.modules:
@@ -34,11 +32,19 @@ def env(name: str, default: str | None = None) -> str | None:
 
             if name in st.secrets:
                 sval = str(st.secrets[name])
-                if sval != "":
+                if sval != "" and not sval.startswith("PASTE_"):
                     return sval
         except Exception:  # noqa: BLE001 - secrets unavailable outside Streamlit runtime
             pass
-    return default
+    return None
+
+
+def env(name: str, default: str | None = None) -> str | None:
+    value = os.environ.get(name)
+    if value not in (None, ""):
+        return value
+    sval = st_secret(name)
+    return sval if sval is not None else default
 
 
 # Data
