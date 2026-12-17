@@ -75,7 +75,7 @@ azure-functions==1.26.0
 pytest==9.2.0
 
 # --- Optional: TypeSafe Jev System One (uv sync --extra jev) ------------------
-# typesafe-sdk==0.7.6
+typesafe-sdk>=0.7.6 ; python_full_version >= "3.11"
 
 # --- NBFC Fraud Investigation Assistant (MCP + google-genai) ------------------
 mcp==2.3.0

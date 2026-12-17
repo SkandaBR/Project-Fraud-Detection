@@ -102,6 +102,8 @@ def score(txn: Transaction, feats: VelocityFeatures) -> ScoreResponse:
 
 
 def score_batch(pairs: List[Tuple[Transaction, VelocityFeatures]]) -> List[ScoreResponse]:
+    if not pairs:
+        return []
     model = load_model()
     if model is None:
         return [decide(t, f, None, None, None) for t, f in pairs]

@@ -123,6 +123,25 @@ def _render_glossary() -> None:
     )
 
 
+# -------------------------------------------- Cloud First-Boot Auto-Seed -- #
+if (
+    not store.list_cases(limit=1)
+    and hasattr(vel_store, "count")
+    and vel_store.count() == 0
+    and config.DATA_PATH.exists()
+    and not st.session_state.get("_cloud_bootstrapped")
+):
+    st.session_state["_cloud_bootstrapped"] = True
+    with st.spinner("First-time setup: seeding 3-day demo cases & unstructured dossiers..."):
+        replay_script.main(live_days=3, reset=False)
+        if not config.INTEL_PATH.exists():
+            intel_gen.generate()
+        st.rerun()
+elif not config.INTEL_PATH.exists() and config.DATA_PATH.exists() and not st.session_state.get("_intel_bootstrapped"):
+    st.session_state["_intel_bootstrapped"] = True
+    intel_gen.generate()
+
+
 # ------------------------------------------------------- Sidebar (Setup/Status) -- #
 with st.sidebar:
     st.header("Analyst Session")

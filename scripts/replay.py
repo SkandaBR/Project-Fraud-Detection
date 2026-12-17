@@ -22,7 +22,7 @@ from src.copilot import agent
 from src.copilot.case_store import get_case_store, reset_case_store
 from src.ingestion.loader import iter_transactions, load_upi
 from src.ingestion.velocity_store import SqliteVelocityStore, get_store, reset_store, to_epoch
-from src.scoring.scorer import load_model, score
+from src.scoring.scorer import load_model, score_batch
 
 
 def _clear_checkpoints_in_place() -> None:
@@ -61,31 +61,48 @@ def _reset_dbs(include_velocity: bool = True) -> None:
                 pass  # Windows: another process has the file open; tables were already cleared in-place.
 
 
-def _score_live_window(live: pd.DataFrame, store, cases, cursor, progress_cb=None) -> tuple[int, collections.Counter]:
+def _score_live_window(live: pd.DataFrame, store, cases, cursor, progress_cb=None, chunk_size: int = 500) -> tuple[int, collections.Counter]:
     counts, n, skipped = collections.Counter(), 0, 0
     total_live = len(live)
     t_live = time.time()
+    buf = []
+    last_txn = None
+
+    def _flush() -> None:
+        nonlocal n
+        if not buf:
+            return
+        results = score_batch(buf)
+        for (t, _), res in zip(buf, results):
+            counts[f"{res.decision}/{res.decision_source}"] += 1
+            if res.decision != "APPROVE":
+                cases.open_case(res, t.timestamp, t.amount_inr)
+        n += len(buf)
+        if isinstance(store, SqliteVelocityStore):
+            store.save_cursor(buf[-1][0].timestamp, buf[-1][0].transaction_id)
+        buf.clear()
+
     for idx, txn in enumerate(iter_transactions(live), start=1):
         if cursor and (to_epoch(txn.timestamp), txn.transaction_id) <= (cursor[0], cursor[1]):
             skipped += 1
             continue  # already processed before a crash
         feats = store.get_features(txn.entity_key, txn.timestamp, txn.amount_inr)
-        res = score(txn, feats)
         store.ingest(txn)
-        counts[f"{res.decision}/{res.decision_source}"] += 1
-        if res.decision != "APPROVE":
-            cases.open_case(res, txn.timestamp, txn.amount_inr)
-        n += 1
-        if isinstance(store, SqliteVelocityStore) and n % 500 == 0:
-            store.save_cursor(txn.timestamp, txn.transaction_id)
-        if progress_cb and (idx % 200 == 0 or idx == total_live):
-            progress_cb(idx, total_live)
-        if n % 1000 == 0:
-            elapsed = time.time() - t_live
-            rate = n / elapsed if elapsed > 0 else 0.0
-            print(f"  live {skipped + n:,}/{total_live:,} (+{n:,} this run, {rate:.0f} txn/s, {elapsed:.1f}s)", flush=True)
-    if isinstance(store, SqliteVelocityStore) and n:
-        store.save_cursor(txn.timestamp, txn.transaction_id)
+        buf.append((txn, feats))
+        last_txn = txn
+        if len(buf) >= chunk_size:
+            _flush()
+            if progress_cb:
+                progress_cb(idx, total_live)
+            if n % 1000 == 0:
+                elapsed = time.time() - t_live
+                rate = n / elapsed if elapsed > 0 else 0.0
+                print(f"  live {skipped + n:,}/{total_live:,} (+{n:,} this run, {rate:.0f} txn/s, {elapsed:.1f}s)", flush=True)
+    _flush()
+    if progress_cb and total_live:
+        progress_cb(total_live, total_live)
+    if isinstance(store, SqliteVelocityStore) and n and last_txn is not None:
+        store.save_cursor(last_txn.timestamp, last_txn.transaction_id)
     return n, counts
 
 

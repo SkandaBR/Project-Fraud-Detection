@@ -24,7 +24,21 @@ _load_dotenv()
 
 def env(name: str, default: str | None = None) -> str | None:
     value = os.environ.get(name)
-    return value if value not in (None, "") else default
+    if value not in (None, ""):
+        return value
+    import sys
+
+    if "streamlit" in sys.modules:
+        try:
+            import streamlit as st
+
+            if name in st.secrets:
+                sval = str(st.secrets[name])
+                if sval != "":
+                    return sval
+        except Exception:  # noqa: BLE001 - secrets unavailable outside Streamlit runtime
+            pass
+    return default
 
 
 # Data
