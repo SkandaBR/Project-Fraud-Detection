@@ -106,24 +106,6 @@ _LIFE_EVENT_PRESETS = {
 }
 
 
-def _render_glossary() -> None:
-    st.divider()
-    st.caption(
-        r"**\* Quick Glossary (Plain English):** "
-        "**M1** = Memory of past payments (no future peeking) · "
-        "**Prior txns** = All earlier payments for this customer in DB (not just 30 days) · "
-        "**M2** = 6 bank rules + ML risk score · "
-        "**Z-score** = `(This Payment - Past Avg) / Past Spread` (0 if <5 past payments) · "
-        "**Jev / Noul / System One** = Fast AI that gives yes/no odds, picks fraud type & scores 0–4 risk · "
-        "**L1 / L4 / L5** = Safety locks (L1 stops trick prompts, L4 hides private info & protects Blocks, L5 needs human SAR sign-off) · "
-        "**SHAP / AUC-PR / ROC-AUC** = Why the ML model flagged it & accuracy scores · "
-        "**CDR** = Call log · "
-        "**P2P / P2M** = Person / Merchant payment · "
-        "**SOP** = Bank rulebook · "
-        "**SAR / STR** = Suspicious transaction report."
-    )
-
-
 def _render_m1_math_caption(entity_key: str, current_amt: float, as_of: datetime | None, container=None) -> None:
     """Display the exact point-in-time M1 (ts < as_of) formula and live Z-score math."""
     target = container or st
@@ -164,7 +146,7 @@ def _render_sender_sidebar(
     with st.sidebar:
         st.divider()
         st.subheader("M1\\* Sender Baseline (5 Stats)")
-        st.caption(f"**Entity:** `{entity_key}`")
+        st.caption(f"**Entity:** `{entity_key}` · *M1 = Past-payment memory (no future peeking).")
         r1a, r1b, r1c = st.columns(3)
         r1a.metric("1h txns", fd["txn_count_1h"])
         r1b.metric("24h txns", fd["txn_count_24h"])
@@ -223,10 +205,12 @@ with st.sidebar:
         f"**Jev\\*:** {_jev_status_label()} · "
         f"**Tracing:** {'on' if tracing_enabled() else 'off'}"
     )
+    st.caption("*Jev = Fast AI scoring clues & trick prompts.")
     if config.MODEL_META_PATH.exists():
         meta = json.loads(config.MODEL_META_PATH.read_text())
         m = meta["metrics"]
         st.caption(f"**Model:** v{meta['model_version']} ({meta['quality']}) · AUC-PR\\* {m['auc_pr']} · ROC-AUC\\* {m['roc_auc']}")
+        st.caption("*AUC-PR / ROC-AUC = ML accuracy scores (higher = better).")
     else:
         st.error("No model artifact: rules-only fail-safe.")
 
@@ -280,6 +264,7 @@ case_id: str | None = None
 if source_mode == "Simulate New Transaction":
     with st.container(border=True):
         st.markdown("#### Submit a Transaction for Real-Time Screening (M1\\* + M2\\*)")
+        st.caption("*M1 = Past-payment memory (no future peeking) · M2 = 6 bank rules + ML risk score · Type* (`P2P / P2M`) = Person / Merchant payment.")
         sim_preset_name = st.selectbox("Scenario preset", list(_SIM_PRESETS.keys()))
         preset = _SIM_PRESETS[sim_preset_name]
         s1, s2, s3, s4, s5, s6 = st.columns([1.2, 1, 1, 0.9, 1, 1.1])
@@ -344,6 +329,7 @@ if source_mode == "Simulate New Transaction":
         af = approved_info.get("features")
         if af:
             st.markdown("**M1\\* Point-in-Time Activity (Zero Future Leakage)**")
+            st.caption("*M1 = Memory of past payments (no future peeking).")
             a1, a2, a3, a4, a5 = st.columns(5)
             a1.metric("1h txns", af["txn_count_1h"])
             a2.metric("24h txns", af["txn_count_24h"])
@@ -352,7 +338,6 @@ if source_mode == "Simulate New Transaction":
             a4.caption("*All-time prior txns (not 30d)")
             a5.metric("Z-score*", af["amt_zscore_entity"])
             _render_m1_math_caption(approved_info["entity_key"], float(approved_info["amount_inr"]), datetime.fromisoformat(af["as_of"]))
-        _render_glossary()
         st.stop()
 
     case_id = st.session_state.get("active_sim_case_id")
@@ -360,7 +345,6 @@ if source_mode == "Simulate New Transaction":
         if sim_sender.strip():
             _render_sender_sidebar(f"VPA:{sim_sender.strip()}", current_amt=float(sim_amt))
         st.info("Submit a transaction above. Only `REVIEW` or `BLOCK` alerts enter Jev's ambit and reveal the investigation workspace.")
-        _render_glossary()
         st.stop()
 
 else:
@@ -421,8 +405,10 @@ with s_mid:
             st.write(f"- `{h.rule_id}` ({h.severity}): {h.description}")
     if score.reason_codes:
         st.dataframe(pd.DataFrame([r.model_dump() for r in score.reason_codes]), hide_index=True, height=130)
+        st.caption("*SHAP = Top 3 inputs pushing the ML risk score upward.")
 with s_right:
     st.markdown("**M1\\* Point-in-Time Activity**")
+    st.caption("*M1 = Memory of past payments (no future peeking).")
     f = score.features
     v1, v2, v3 = st.columns(3)
     v1.metric("1h txns", f.txn_count_1h)
@@ -462,6 +448,7 @@ if not edit_intel_mode:
         with st.container(border=True):
             st.markdown("**3. Call Registry (CDR\\*)**")
             st.caption(base_intel["call_registry"])
+            st.caption("*CDR = Call Detail Record (call log).")
 
     r2c1, r2c2 = st.columns(2)
     with r2c1:
@@ -556,6 +543,7 @@ if raw:
     # Visual TypeSafe Jev Telemetry Card
     with st.container(border=True):
         st.markdown("#### TypeSafe Jev\\* (System One\\*) Assessment")
+        st.caption("*Jev / System One = Fast AI that gives yes/no odds (`Noul`), picks fraud type & scores 0–4 risk.")
         j_left, j_right = st.columns([1, 2])
         with j_left:
             st.markdown("**L1\\* Guardrail**")
@@ -571,6 +559,7 @@ if raw:
                     st.success(f"CLEARED by Jev Noul\\* (p={prob:.2f} < {thr:.2f})")
             else:
                 st.error(f"BLOCKED by Regex L1\\*: {l1.get('matched_patterns')}") if l1.get("blocked") else st.info("Checked by Regex L1\\*.")
+            st.caption("*L1 = Stops trick/override prompts · Noul = 0–100% yes/no odds.")
 
         with j_right:
             st.markdown("**Case Classification**")
@@ -581,6 +570,7 @@ if raw:
                 jm2.metric("Action", ja["recommended_action"], f"{ja['action_confidence'] * 100:.0f}% conf")
                 jm3.metric("Confidence", ja["confidence"])
                 jm4.metric("SAR* Need", "Yes" if ja["needs_sar"] else "No", f"p={ja['needs_sar_prob']:.2f}")
+                st.caption("*SAR = Official suspicious-activity report for regulators.")
             else:
                 st.info("Jev classification unavailable.")
 
@@ -608,6 +598,7 @@ if raw:
     st.caption(f"mode={resp.mode} · verifier {'passed' if resp.verifier_passed else 'FAILED'} · tool calls {resp.tool_calls_used}")
     st.write(rep.summary)
     with st.expander("Evidence, SOP\\* Citations & Guardrail Log", expanded=False):
+        st.caption("*SOP = Bank fraud rulebook · L4 = Hides private info & protects hard Blocks.")
         for ev in rep.risk_factors:
             st.write(f"- {ev.claim}  _(source: {ev.source_tool})_")
         if rep.sop_citations:
@@ -623,6 +614,7 @@ if raw:
     # L5 Human Sign-off
     st.divider()
     st.subheader("Compliance Analyst Sign-Off (L5\\*)")
+    st.caption("*L5 = Human-only final sign-off · SAR / STR = Suspicious Activity / Transaction Report.")
     review_note = st.text_input("Analyst decision note (optional)", key=f"note:{case_id}", placeholder="e.g. Verified family wedding; releasing payment.")
     if resp.sar_draft:
         st.text_area("Draft SAR / STR\\* Narrative (read-only)", resp.sar_draft.narrative, height=120, disabled=True)
@@ -638,6 +630,3 @@ if raw:
     subs = store.sar_submissions(case_id)
     if subs:
         st.dataframe(pd.DataFrame(subs), hide_index=True)
-
-# ------------------------------------------------------- Legend / Footnote -- #
-_render_glossary()
