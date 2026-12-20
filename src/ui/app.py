@@ -111,6 +111,7 @@ def _render_glossary() -> None:
     st.caption(
         r"**\* Quick Glossary (Plain English):** "
         "**M1** = Memory of past payments (no future peeking) · "
+        "**Prior txns** = All earlier payments for this customer in DB (not just 30 days) · "
         "**M2** = 6 bank rules + ML risk score · "
         "**Z-score** = `(This Payment - Past Avg) / Past Spread` (0 if <5 past payments) · "
         "**Jev / Noul / System One** = Fast AI that gives yes/no odds, picks fraud type & scores 0–4 risk · "
@@ -170,7 +171,8 @@ def _render_sender_sidebar(
         r1c.metric("Z-score*", fd["amt_zscore_entity"])
         r2a, r2b = st.columns(2)
         r2a.metric("24h spend", f"INR {fd['amt_sum_24h']:,.0f}")
-        r2b.metric("Prior txns", f"{fd['prior_txn_count']:,}")
+        r2b.metric("Prior txns*", f"{fd['prior_txn_count']:,}")
+        r2b.caption("*All-time prior txns (not 30d)")
         n = stats["prior_count"]
         if n == 0:
             st.caption("No prior transactions on file (`Z-score = 0.0`).")
@@ -346,7 +348,8 @@ if source_mode == "Simulate New Transaction":
             a1.metric("1h txns", af["txn_count_1h"])
             a2.metric("24h txns", af["txn_count_24h"])
             a3.metric("24h spend", f"INR {af['amt_sum_24h']:,.0f}")
-            a4.metric("Prior txns", f"{af['prior_txn_count']:,}")
+            a4.metric("Prior txns*", f"{af['prior_txn_count']:,}")
+            a4.caption("*All-time prior txns (not 30d)")
             a5.metric("Z-score*", af["amt_zscore_entity"])
             _render_m1_math_caption(approved_info["entity_key"], float(approved_info["amount_inr"]), datetime.fromisoformat(af["as_of"]))
         _render_glossary()
@@ -426,7 +429,8 @@ with s_right:
     v2.metric("24h txns", f.txn_count_24h)
     v3.metric("Z-score*", f.amt_zscore_entity)
     v4, v5 = st.columns(2)
-    v4.metric("Prior txns", f"{f.prior_txn_count:,}")
+    v4.metric("Prior txns*", f"{f.prior_txn_count:,}")
+    v4.caption("*All-time prior txns in DB (not 30d)")
     v5.metric("24h spend", f"INR {f.amt_sum_24h:,.0f}")
     _render_m1_math_caption(f.entity_key, float(case["amount_inr"]), f.as_of)
 
