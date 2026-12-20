@@ -82,24 +82,24 @@ _SIM_PRESETS = {
 }
 
 _LIFE_EVENT_PRESETS = {
-    "Keep Customer's Current Dossier": None,
-    "Family Wedding (Bonus + Catering + Namesake Trap)": {
-        "life_event_context": "Customer verified sister's wedding next week; annual bonus credit on record; catering and home apparel invoices matched.",
-        "social_connections": "Verified family, college alumni, and workplace contacts; wedding event group.",
-        "adverse_media": "An unrelated individual with the same surname appeared in a 2021 municipal tender dispute in another city; PAN and DOB do not match.",
-        "call_registry": "Routine calls to saved family numbers, registered wedding caterer, and local delivery partners.",
-        "ecommerce_purchases": "Ethnic apparel (INR 14,200), catering deposit, and kitchen appliances delivered to registered home address.",
-        "expenditure_shifts": "Temporary 4.5x spend spike aligns with documented family wedding bookings and recent bonus credit.",
+    "Use Saved Customer Story": None,
+    "Family Wedding (Bonus + Caterer + Wrong-Person News)": {
+        "life_event_context": "Customer confirmed sister's wedding next week; annual bonus credited; catering and clothes receipts matched.",
+        "social_connections": "Normal family, college friends, and coworkers; wedding planning group.",
+        "adverse_media": "A different person with the same last name was in a 2021 news dispute in another city; ID and birthday do not match.",
+        "call_registry": "Normal calls to saved family numbers, wedding caterer, and local delivery drivers.",
+        "ecommerce_purchases": "Wedding clothes (INR 14,200), catering deposit, and home appliances delivered to customer's home address.",
+        "expenditure_shifts": "4.5x higher spending this week matches the family wedding bookings and recent bonus.",
     },
     "Medical Emergency (Verified Hospital Bill)": {
-        "life_event_context": "Customer verified emergency family admission at Apollo Hospital; hospital admission slip and receipt matched.",
-        "social_connections": "Normal personal and workplace contacts; no suspicious groups.",
-        "adverse_media": "No adverse media, cyber-cell alerts, or regulatory notices found.",
-        "call_registry": "Calls exclusively with family members and registered hospital desk.",
-        "ecommerce_purchases": "Local pharmacy and medical supply orders delivered to home city.",
-        "expenditure_shifts": "Sudden high-value debit explained by verified emergency hospital deposit.",
+        "life_event_context": "Customer confirmed emergency family hospital stay at Apollo Hospital; hospital receipt matched.",
+        "social_connections": "Normal family and work contacts; no sketchy groups.",
+        "adverse_media": "No bad news or police alerts found.",
+        "call_registry": "Calls only with family members and the hospital desk.",
+        "ecommerce_purchases": "Local pharmacy and medical supplies delivered to home city.",
+        "expenditure_shifts": "Sudden big payment matches the verified emergency hospital deposit.",
     },
-    "Suspicious Escalation (Mule Handler + Gift Cards)": {
+    "Fraud Ring Story (Scam Calls + Gift Cards)": {
         "life_event_context": "",
         **intel_gen.NEXUS_PRESETS["Mule Syndicate + Handler Call + Gift Cards"],
     },
@@ -423,68 +423,68 @@ with s_right:
 
 # ------------------ Unstructured Context Card + Live Life-Event Insertion ----- #
 st.divider()
-st.subheader("Unstructured Context & Real-Life Event Input (Jev Ambit)")
+st.subheader("Outside Clues & Customer Story (Checked by Jev)")
 case_intel = intel_store.get_intel(score.features.entity_key, fallback_baseline=False)
 base_intel = case_intel or intel_store.get_intel(score.features.entity_key, fallback_baseline=True)
 
 uc_head1, uc_head2 = st.columns([2, 1])
 with uc_head1:
-    st.caption("Inspect the 5 unstructured signals on file, or inject a real-life customer event (e.g., Wedding, Hospital Bill) to test how Jev adapts.")
+    st.caption("See the 5 outside clues on file, or add a real-life story (like a Wedding or Hospital Bill) to see if Jev changes its mind.")
 with uc_head2:
-    edit_intel_mode = st.toggle("Edit / Inject Real-Life Event", value=False, key=f"edit_toggle:{case_id}")
+    edit_intel_mode = st.toggle("Add / Change Customer Story", value=False, key=f"edit_toggle:{case_id}")
 
 if not edit_intel_mode:
-    # Clean, visually appreciable 5-card dossier view
+    # Clean, visually appreciable 5-card story view
     r1c1, r1c2, r1c3 = st.columns(3)
     with r1c1:
         with st.container(border=True):
-            st.markdown("**1. Social Media Nexus**")
+            st.markdown("**1. Social Media Connections**")
             st.caption(base_intel["social_connections"])
     with r1c2:
         with st.container(border=True):
-            st.markdown("**2. Adverse Media / News**")
+            st.markdown("**2. News Mentions**")
             st.caption(base_intel["adverse_media"])
     with r1c3:
         with st.container(border=True):
-            st.markdown("**3. Call Registry (CDR\\*)**")
+            st.markdown("**3. Call Log (CDR\\*)**")
             st.caption(base_intel["call_registry"])
-            st.caption("*CDR = Call Detail Record (call log).")
+            st.caption("*CDR = Call Detail Record (phone call log).")
 
     r2c1, r2c2 = st.columns(2)
     with r2c1:
         with st.container(border=True):
-            st.markdown("**4. Recent E-Commerce Purchases**")
+            st.markdown("**4. Recent Online Shopping**")
             st.caption(base_intel["ecommerce_purchases"])
     with r2c2:
         with st.container(border=True):
-            st.markdown("**5. Expenditure Shifts**")
+            st.markdown("**5. Sudden Spending Changes**")
             st.caption(base_intel["expenditure_shifts"])
 
     if base_intel.get("life_event_context"):
-        st.info(f"**Verified Real-Life Event on Record:** {base_intel['life_event_context']}")
+        st.info(f"**Customer's Verified Story:** {base_intel['life_event_context']}")
 
     edited_payload = None
 else:
     if score.decision == "BLOCK":
-        st.info("Tip: Hard `BLOCK` decisions cannot be auto-released by AI (L4\\* safety rule). Pick a `REVIEW` case to see Jev flip all the way to `RELEASE`.")
-    le_choice = st.selectbox("Load real-life event preset (or type your own)", list(_LIFE_EVENT_PRESETS.keys()), key=f"le_sel:{case_id}")
+        st.info("Tip: Hard `BLOCK` payments can't be auto-approved by AI (L4\\* safety lock). Pick a `REVIEW` case to watch Jev flip to `RELEASE`.")
+    le_choice = st.selectbox("Pick a sample story (or write your own)", list(_LIFE_EVENT_PRESETS.keys()), key=f"le_sel:{case_id}")
     src_d = _LIFE_EVENT_PRESETS[le_choice] if _LIFE_EVENT_PRESETS[le_choice] is not None else base_intel
 
     le_ctx = st.text_area(
-        "Real-Life Event / Customer Verification Note",
+        "Customer's Explanation (e.g., Wedding, Hospital Bill)",
         value=src_d.get("life_event_context", ""),
         height=68,
-        placeholder="e.g. Customer verified sister's wedding next week; annual bonus credited; catering invoice matched.",
+        placeholder="e.g. Customer confirmed sister's wedding next week; annual bonus credited; catering invoice matched.",
         key=f"le_ctx:{le_choice}:{case_id}",
     )
     ec1, ec2 = st.columns(2)
     with ec1:
-        le_soc = st.text_area("1. Social Media Nexus", value=src_d.get("social_connections", ""), height=68, key=f"le_soc:{le_choice}:{case_id}")
-        le_med = st.text_area("2. Adverse Media / News", value=src_d.get("adverse_media", ""), height=68, key=f"le_med:{le_choice}:{case_id}")
-        le_cdr = st.text_area("3. Call Registry (CDR)", value=src_d.get("call_registry", ""), height=68, key=f"le_cdr:{le_choice}:{case_id}")
+        le_soc = st.text_area("1. Social Media Connections", value=src_d.get("social_connections", ""), height=68, key=f"le_soc:{le_choice}:{case_id}")
+        le_med = st.text_area("2. News Mentions", value=src_d.get("adverse_media", ""), height=68, key=f"le_med:{le_choice}:{case_id}")
+        le_cdr = st.text_area("3. Call Log (CDR)", value=src_d.get("call_registry", ""), height=68, key=f"le_cdr:{le_choice}:{case_id}")
     with ec2:
-        le_eco = st.text_area("4. Recent E-Commerce Purchases", value=src_d.get("ecommerce_purchases", ""), height=68, key=f"le_eco:{le_choice}:{case_id}")
-        le_spd = st.text_area("5. Expenditure Shifts", value=src_d.get("expenditure_shifts", ""), height=68, key=f"le_spd:{le_choice}:{case_id}")
+        le_eco = st.text_area("4. Recent Online Shopping", value=src_d.get("ecommerce_purchases", ""), height=68, key=f"le_eco:{le_choice}:{case_id}")
+        le_spd = st.text_area("5. Sudden Spending Changes", value=src_d.get("expenditure_shifts", ""), height=68, key=f"le_spd:{le_choice}:{case_id}")
 
     edited_payload = {
         "social_connections": le_soc,
@@ -505,7 +505,7 @@ question = q2.text_input(
     key=f"q_txt:{case_id}",
 )
 
-btn_label = "Save Real-Life Event & Run Copilot + Jev" if edited_payload is not None else "Run Investigation (Copilot + Jev)"
+btn_label = "Save Story & Run Jev Check" if edited_payload is not None else "Run Investigation (Copilot + Jev)"
 if st.button(btn_label, type="primary"):
     prev_raw = st.session_state.get(f"resp:{case_id}") or (store.get_case(case_id) or {}).get("report_json")
     if prev_raw:
