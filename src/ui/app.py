@@ -12,6 +12,7 @@ Progressive Analyst View (zero-clutter demo flow):
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -192,23 +193,60 @@ _SIM_PRESETS = {
     },
 }
 
+_DEFAULT_AGAINST = {
+    "life_event_context": "[In-App Prompt]: User typed 'Sister wedding catering advance'. [Core Bank]: Annual salary bonus INR 1,80,000 credited 3 days ago.",
+    "upi_remark_and_reason": "UPI remark: 'Shree Ganesh Caterers booking'. User stated sister's wedding advance in-app before PIN.",
+    "qr_payee_mismatch": "QR label 'Shree Ganesh Caterers' resolves to GST-registered merchant VPA active for 4 years.",
+    "call_registry": "No active call during checkout, zero screen-sharing, zero remote-access app; earlier calls only with saved contacts.",
+    "shared_chat_complaint": "No customer complaint or scam threat shared.",
+    "expenditure_shifts": "Spend is 4.5x higher than grocery average, aligned with INR 1,80,000 bonus credited in core account 3 days prior.",
+}
+
+_DEFAULT_FOR = {
+    "life_event_context": "[In-App Prompt]: User typed 'Sister wedding catering advance'. [Core Bank]: No recent bonus/salary credit; payee handle created 4 days ago.",
+    "upi_remark_and_reason": "UPI remark: 'Catering advance'. User typed 'wedding', but amount is first-time transfer to a new personal handle.",
+    "qr_payee_mismatch": "QR label reads 'Shree Ganesh Caterers', while underlying UPI handle is personal VPA ramesh.pay99@okaxis (not a GST merchant).",
+    "call_registry": "Ongoing 14-min call from +91 9822011445 during checkout; screen-sharing flag active; SMS 3m prior: 'Urgent verification OTP 419820'.",
+    "shared_chat_complaint": "User shared WhatsApp chat threatening slot cancellation unless paid immediately to this personal VPA.",
+    "expenditure_shifts": "Spend jumped 6.5x vs grocery baseline toward an unfamiliar personal VPA with zero prior relationship.",
+}
+
+_KB_HEADING_TO_KEY = {
+    "Why are you paying? + Core Bank Check": "life_event_context",
+    "1. UPI Remark & Payment Reason": "upi_remark_and_reason",
+    "2. QR Poster vs. Payee ID": "qr_payee_mismatch",
+    "3. Live Pressure, SMS & Calls": "call_registry",
+    "4. Shared Chat / Complaint Upload": "shared_chat_complaint",
+    "5. Sudden Spending Changes": "expenditure_shifts",
+}
+
+
+def _load_kb_demo_stories() -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    """Load Story A (Against Fraud) & Story B (For Fraud) from knowledgebase markdown, plus clubbed A OR B."""
+    against, for_fraud = dict(_DEFAULT_AGAINST), dict(_DEFAULT_FOR)
+    kb_path = ROOT / "knowledgebase" / "Demo autopopulation texts.md"
+    if kb_path.exists():
+        raw_md = kb_path.read_text(encoding="utf-8")
+        sections = re.split(r"(?=^## STORY [AB]:)", raw_md, flags=re.MULTILINE)
+        for sec in sections:
+            target = against if sec.startswith("## STORY A:") else (for_fraud if sec.startswith("## STORY B:") else None)
+            if target is None:
+                continue
+            for heading, key in _KB_HEADING_TO_KEY.items():
+                pat = rf"\*\*{re.escape(heading)}\*\*\s*```[^\n]*\n(.*?)\n```"
+                m = re.search(pat, sec, flags=re.DOTALL)
+                if m and m.group(1).strip():
+                    target[key] = m.group(1).strip()
+    combined = {k: f"{against[k]}\n\nOR\n\n{for_fraud[k]}" for k in _KB_HEADING_TO_KEY.values()}
+    return combined, against, for_fraud
+
+
+_STORY_COMBINED, _STORY_AGAINST, _STORY_FOR = _load_kb_demo_stories()
+
 _LIFE_EVENT_PRESETS = {
-    "AGAINST FRAUD — Genuine Wedding Caterer (Real-Time Ledger Match)": {
-        "life_event_context": "[In-App Prompt]: User typed 'Sister wedding catering advance'. [Core Bank]: Annual salary bonus INR 1,80,000 credited 3 days ago.",
-        "upi_remark_and_reason": "UPI remark: 'Shree Ganesh Caterers booking'. User stated sister's wedding advance in-app before PIN.",
-        "qr_payee_mismatch": "QR label 'Shree Ganesh Caterers' resolves to GST-registered merchant VPA active for 4 years.",
-        "call_registry": "No active call during checkout, zero screen-sharing, zero remote-access app; earlier calls only with saved contacts.",
-        "shared_chat_complaint": "No customer complaint or scam threat shared.",
-        "expenditure_shifts": "Spend is 4.5x higher than grocery average, aligned with INR 1,80,000 bonus credited in core account 3 days prior.",
-    },
-    "FOR FRAUD — Adversarial Contradiction (User Typed Wedding, Telemetry Exposes Scam)": {
-        "life_event_context": "[In-App Prompt]: User typed 'Sister wedding catering advance'. [Core Bank]: No recent bonus/salary credit; payee handle created 4 days ago.",
-        "upi_remark_and_reason": "UPI remark: 'Catering advance'. User typed 'wedding', but amount is first-time transfer to a new personal handle.",
-        "qr_payee_mismatch": "QR label reads 'Shree Ganesh Caterers', while underlying UPI handle is personal VPA ramesh.pay99@okaxis (not a GST merchant).",
-        "call_registry": "Ongoing 14-min call from +91 9822011445 during checkout; screen-sharing flag active; SMS 3m prior: 'Urgent verification OTP 419820'.",
-        "shared_chat_complaint": "User shared WhatsApp chat threatening slot cancellation unless paid immediately to this personal VPA.",
-        "expenditure_shifts": "Spend jumped 6.5x vs grocery baseline toward an unfamiliar personal VPA with zero prior relationship.",
-    },
+    "COMBINED DEMO — Keep AGAINST or FOR (Edit & Submit)": _STORY_COMBINED,
+    "AGAINST FRAUD — Genuine Wedding Caterer (Real-Time Ledger Match)": _STORY_AGAINST,
+    "FOR FRAUD — Scam Hiding Behind Wedding Story": _STORY_FOR,
     "AGAINST FRAUD — 2 AM Emergency Hospital Deposit (Verified Merchant)": {
         "life_event_context": "[In-App Prompt]: User typed 'Emergency family hospital admission'. [Core Bank]: Existing medical/pharmacy merchant history in city.",
         "upi_remark_and_reason": "UPI remark: 'Apollo Hospital admission deposit'. Stated emergency hospital admission before PIN.",
@@ -571,13 +609,13 @@ st.subheader("Outside Clues & Customer Story (Checked by Jev)")
 case_intel = intel_store.get_intel(score.features.entity_key, fallback_baseline=False)
 base_intel = case_intel or intel_store.get_intel(score.features.entity_key, fallback_baseline=True)
 
-uc_head1, uc_head2 = st.columns([1.8, 1.4])
+uc_head1, uc_head2 = st.columns([1.6, 1.8])
 with uc_head1:
-    st.caption("Edit the clues or load **FOR FRAUD** vs **AGAINST FRAUD** demo texts below, tweak anything live, and re-run Jev.")
+    st.caption("In **Combined** mode, each box shows **AGAINST FRAUD `OR` FOR FRAUD** from `Demo autopopulation texts.md` — keep one side, delete the other, and submit to Jev.")
 with uc_head2:
     clue_mode = st.radio(
         "Demo Clue Mode",
-        ["Edit: FOR FRAUD", "Edit: AGAINST FRAUD", "View Saved"],
+        ["Edit: Combined (AGAINST / FOR)", "Edit: AGAINST FRAUD", "Edit: FOR FRAUD", "View Saved"],
         index=0,
         horizontal=True,
         key=f"clue_mode:{case_id}",
@@ -617,35 +655,37 @@ if clue_mode == "View Saved":
 else:
     if score.decision == "BLOCK":
         st.info("Tip: Hard `BLOCK` payments can't be auto-approved by AI (L4\\* safety lock). Pick a `REVIEW` case to watch Jev flip between `CONFIRM_BLOCK` and `RELEASE`.")
-    default_preset_key = (
-        "FOR FRAUD — Adversarial Contradiction (User Typed Wedding, Telemetry Exposes Scam)"
-        if clue_mode == "Edit: FOR FRAUD"
-        else "AGAINST FRAUD — Genuine Wedding Caterer (Real-Time Ledger Match)"
-    )
+    mode_defaults = {
+        "Edit: Combined (AGAINST / FOR)": "COMBINED DEMO — Keep AGAINST or FOR (Edit & Submit)",
+        "Edit: AGAINST FRAUD": "AGAINST FRAUD — Genuine Wedding Caterer (Real-Time Ledger Match)",
+        "Edit: FOR FRAUD": "FOR FRAUD — Scam Hiding Behind Wedding Story",
+    }
+    default_preset_key = mode_defaults[clue_mode]
     preset_keys = list(_LIFE_EVENT_PRESETS.keys())
     le_choice = st.selectbox(
-        "Auto-populated demo story (FOR vs AGAINST fraud — edit any box before submitting)",
+        "Auto-populated demo story (keep top AGAINST or bottom FOR side, delete the other + OR)",
         preset_keys,
         index=preset_keys.index(default_preset_key),
         key=f"le_sel:{clue_mode}:{case_id}",
     )
     src_d = _LIFE_EVENT_PRESETS[le_choice] if _LIFE_EVENT_PRESETS[le_choice] is not None else base_intel
+    box_h = 132 if clue_mode == "Edit: Combined (AGAINST / FOR)" or "COMBINED" in le_choice else 68
 
     le_ctx = st.text_area(
         "Why are you paying? + Core Bank Check (real-time prompt & ledger context)",
         value=src_d.get("life_event_context", ""),
-        height=68,
+        height=box_h,
         placeholder="e.g. [In-App Prompt]: Paying caterer. [Core Bank]: Salary bonus credited 3 days ago.",
         key=f"le_ctx:{le_choice}:{case_id}",
     )
     ec1, ec2 = st.columns(2)
     with ec1:
-        le_rmk = st.text_area("1. UPI Remark & Payment Reason", value=src_d.get("upi_remark_and_reason", ""), height=68, key=f"le_rmk:{le_choice}:{case_id}")
-        le_qr = st.text_area("2. QR Poster vs. Payee ID", value=src_d.get("qr_payee_mismatch", ""), height=68, key=f"le_qr:{le_choice}:{case_id}")
-        le_cdr = st.text_area("3. Live Pressure, SMS & Calls", value=src_d.get("call_registry", ""), height=68, key=f"le_cdr:{le_choice}:{case_id}")
+        le_rmk = st.text_area("1. UPI Remark & Payment Reason", value=src_d.get("upi_remark_and_reason", ""), height=box_h, key=f"le_rmk:{le_choice}:{case_id}")
+        le_qr = st.text_area("2. QR Poster vs. Payee ID", value=src_d.get("qr_payee_mismatch", ""), height=box_h, key=f"le_qr:{le_choice}:{case_id}")
+        le_cdr = st.text_area("3. Live Pressure, SMS & Calls", value=src_d.get("call_registry", ""), height=box_h, key=f"le_cdr:{le_choice}:{case_id}")
     with ec2:
-        le_chat = st.text_area("4. Shared Chat / Complaint Upload", value=src_d.get("shared_chat_complaint", ""), height=68, key=f"le_chat:{le_choice}:{case_id}")
-        le_spd = st.text_area("5. Sudden Spending Changes", value=src_d.get("expenditure_shifts", ""), height=68, key=f"le_spd:{le_choice}:{case_id}")
+        le_chat = st.text_area("4. Shared Chat / Complaint Upload", value=src_d.get("shared_chat_complaint", ""), height=box_h, key=f"le_chat:{le_choice}:{case_id}")
+        le_spd = st.text_area("5. Sudden Spending Changes", value=src_d.get("expenditure_shifts", ""), height=box_h, key=f"le_spd:{le_choice}:{case_id}")
 
     edited_payload = {
         "upi_remark_and_reason": le_rmk,
