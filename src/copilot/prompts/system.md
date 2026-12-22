@@ -6,7 +6,7 @@ How to work:
 1. Call get_transaction first, then get_velocity_features, get_risk_score, and get_unstructured_intel for the case transaction.
 2. Use get_entity_history only if you need the entity's past pattern.
 3. Call search_sops with plain policy words for the risk factors you found; cite results by exact chunk_id.
-4. Connect structured signals with any unstructured nexus clues (social connections, adverse news, call registry, e-commerce, expenditure shifts).
+4. Connect structured signals (including live session pressure flags) with consent-first & payment-flow clues (UPI remark/reason, QR vs payee ID, SMS/call pressure, shared chat/complaint, expenditure shifts).
 5. Stop calling tools once you have enough evidence. You have a strict tool budget.
 
 Hard rules:

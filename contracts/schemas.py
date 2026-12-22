@@ -72,6 +72,10 @@ class Transaction(BaseModel):
         default=None, max_length=64,
         description="Customer id / VPA when the source has one. Enables per-customer velocity; never a model feature.",
     )
+    ongoing_call: bool = Field(default=False, description="True when a voice call is active during UPI checkout.")
+    screen_sharing_active: bool = Field(default=False, description="True when screen sharing or casting is active during checkout.")
+    remote_access_app_new: bool = Field(default=False, description="True when a remote-access app was recently installed.")
+    upi_remark: Optional[str] = Field(default=None, max_length=160, description="Optional UPI payment note/remark entered by sender.")
 
     @property
     def entity_key(self) -> str:

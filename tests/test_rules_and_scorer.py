@@ -56,3 +56,12 @@ def test_shap_reason_codes_are_positive_contributors(scenarios):
     if r.model_quality != "unavailable":
         assert all(rc.shap_contribution > 0 for rc in r.reason_codes)
         assert len(r.reason_codes) <= scorer.TOP_K_REASONS
+
+
+def test_r007_live_pressure_triggers_review(scenarios):
+    base = scenarios["velocity_burst_review"].target
+    pressured = base.model_copy(update={"amount_inr": 6000.0, "ongoing_call": True, "screen_sharing_active": True})
+    feats = get_store().get_features(pressured.entity_key, pressured.timestamp, pressured.amount_inr)
+    hits = [h.rule_id for h in rules_engine.evaluate(pressured, feats)]
+    assert "R007_LIVE_PRESSURE" in hits
+    assert scorer.score(pressured, feats).decision in {"REVIEW", "BLOCK"}

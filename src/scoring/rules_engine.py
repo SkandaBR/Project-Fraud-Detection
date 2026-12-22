@@ -59,6 +59,12 @@ RULES: List[Rule] = [
         "Amount >= INR 25,000 initiated from a Web device",
         lambda t, f: t.amount_inr >= 25_000 and t.device_type == "Web",
     ),
+    Rule(
+        "R007_LIVE_PRESSURE",
+        "REVIEW",
+        "Live coaching/pressure signal during checkout (screen sharing, new remote-access app, or >= INR 5,000 on active call)",
+        lambda t, f: t.screen_sharing_active or t.remote_access_app_new or (t.ongoing_call and t.amount_inr >= 5_000),
+    ),
 ]
 
 

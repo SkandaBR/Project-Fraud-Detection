@@ -76,6 +76,13 @@ def test_l4_masks_pii():
     assert "9876543210" not in out and "+91 98765 43210" not in guardrails.mask_pii("+91 9876543210") and "ravi.k@okhdfc" not in out and "4111" not in out and "ABCDE1234F" not in out
 
 
+def test_l4_masks_otp_and_vpa():
+    sms = "OTP is 482910 for KYC update; send INR 1 to rahul99@okaxis or 839201 is your verification code."
+    out = guardrails.mask_pii(sms)
+    assert "482910" not in out and "839201" not in out and "rahul99@okaxis" not in out
+    assert "[OTP]" in out and "[VPA]" in out
+
+
 def test_l4_does_not_mask_transaction_ids():
     assert guardrails.mask_pii("TXN9000000037 and TXN0000069106") == "TXN9000000037 and TXN0000069106"
 

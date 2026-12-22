@@ -73,39 +73,39 @@ class JevCaseAssessment(BaseModel):
 
 
 NexusDriver = Literal[
-    "social_nexus",
-    "adverse_media",
-    "call_registry",
-    "ecommerce_layering",
+    "payment_story_mismatch",
+    "qr_payee_mismatch",
+    "call_sms_pressure",
+    "shared_chat_complaint",
     "expenditure_shift",
     "no_nexus",
 ]
 
 _NEXUS_DRIVER_CRITERIA: Dict[str, str] = {
-    "social_nexus": "Social media connections or messaging groups link the applicant to mule handlers, shell networks, or illicit channels.",
-    "adverse_media": "News or regulatory reports implicate the applicant or close nexus in dubious schemes (not an unrelated namesake).",
-    "call_registry": "Call logs expose handler clusters, spoofed bank/KYC calls, or suspicious pre-debit coordination bursts.",
-    "ecommerce_layering": "Recent e-commerce purchases show cash-out/layering goods (gift vouchers, bullion, SIM hardware, mismatched drops).",
-    "expenditure_shift": "Sharp unexplained jump in spending scale/timing/category without plausible income or life-event explanation.",
-    "no_nexus": "Unstructured signals are benign, routine, or explained by documented life events / unrelated namesakes.",
+    "payment_story_mismatch": "UPI remark (e.g. refund, customs, job fee) and customer's 'Why are you paying?' reason indicate scam coaching rather than a verified personal payment.",
+    "qr_payee_mismatch": "Scanned QR poster label mismatches the underlying payee VPA (e.g. utility/brand name fronting a personal account).",
+    "call_sms_pressure": "Live pressure (ongoing call, screen sharing, new remote-access app) or pre-payment fake KYC/OTP SMS and unknown call coercion.",
+    "shared_chat_complaint": "User-shared WhatsApp/Telegram screenshot or post-event complaint reveals recruiter coaching, extortion, or scam scripts.",
+    "expenditure_shift": "Sharp unexplained jump in spending scale/timing or cash-out voucher orders without plausible income or life-event explanation.",
+    "no_nexus": "Unstructured signals are benign, consistent, or explained by documented life events (e.g. family wedding, hospital bill, merchant restock).",
 }
 
 _NEXUS_SEVERITY_CRITERIA = [
-    "Benign baseline or explained life event (e.g. wedding, medical, trader restocking, unrelated namesake news).",
-    "Weak isolated indicator in a single feed with no cross-channel corroboration.",
-    "Moderate unexplained expenditure shift or single suspicious link needing analyst verification.",
-    "Strong corroborated nexus connecting 2+ unstructured feeds (e.g. suspect call burst + mismatched e-commerce or social/news link).",
-    "Severe active fraud/laundering syndicate nexus corroborated across 3+ unstructured feeds and transaction context.",
+    "Benign baseline or verified customer life event (e.g. wedding caterer, hospital receipt, merchant restock).",
+    "Weak isolated signal (e.g. mild vague remark alone with no QR mismatch, pressure, or scam chat).",
+    "Moderate mismatch or suspicious pre-payment SMS/remark requiring analyst verification.",
+    "Strong corroborated scam/coercion nexus across 2+ consent/payment clues (e.g. fake QR + pressured call or KYC SMS + remote app).",
+    "Severe active coercion or mule/ATO syndicate across 3+ clues (live screen-share/remote app + fake KYC/customs script + shared chat evidence).",
 ]
 
 
 class JevNexusAssessment(BaseModel):
-    """System One multi-signal unstructured nexus evaluation (Noul x5 + Score + Choice)."""
+    """System One multi-signal consent-first & payment-flow nexus evaluation (Noul x5 + Score + Choice)."""
 
-    social_nexus_prob: float = Field(ge=0.0, le=1.0)
-    adverse_media_prob: float = Field(ge=0.0, le=1.0)
-    call_registry_prob: float = Field(ge=0.0, le=1.0)
-    ecommerce_layering_prob: float = Field(ge=0.0, le=1.0)
+    payment_story_mismatch_prob: float = Field(ge=0.0, le=1.0)
+    qr_payee_mismatch_prob: float = Field(ge=0.0, le=1.0)
+    call_sms_pressure_prob: float = Field(ge=0.0, le=1.0)
+    shared_chat_complaint_prob: float = Field(ge=0.0, le=1.0)
     expenditure_shift_prob: float = Field(ge=0.0, le=1.0)
     nexus_severity_score: float = Field(ge=0.0, le=4.0)
     nexus_severity_confidence: float = Field(ge=0.0, le=1.0)
@@ -228,6 +228,10 @@ def _evidence_state(ev: RunEvidence) -> Dict[str, Any]:
             "sender_age_group": txn.get("sender_age_group"),
             "receiver_age_group": txn.get("receiver_age_group"),
             "sender_state": txn.get("sender_state"),
+            "ongoing_call": bool(txn.get("ongoing_call", False)),
+            "screen_sharing_active": bool(txn.get("screen_sharing_active", False)),
+            "remote_access_app_new": bool(txn.get("remote_access_app_new", False)),
+            "upi_remark": txn.get("upi_remark"),
         },
         "velocity_features": {
             "txn_count_1h": feats.get("txn_count_1h"),
@@ -254,10 +258,10 @@ def _evidence_state(ev: RunEvidence) -> Dict[str, Any]:
         payload["unstructured_intel"] = {
             k: ev.unstructured_intel.get(k)
             for k in (
-                "social_connections",
-                "adverse_media",
+                "upi_remark_and_reason",
+                "qr_payee_mismatch",
                 "call_registry",
-                "ecommerce_purchases",
+                "shared_chat_complaint",
                 "expenditure_shifts",
                 "life_event_context",
             )
@@ -337,14 +341,21 @@ def analyze_unstructured_nexus(
     txn: Optional[Dict[str, Any]] = None,
     score: Optional[Dict[str, Any]] = None,
 ) -> Optional[JevNexusAssessment]:
-    """Connect the dots across 5 unstructured feeds using Jev System One (Noul + Score + Choice).
+    """Connect the dots across 5 consent-first & payment-flow clues using Jev System One (Noul + Score + Choice).
 
     Returns None when Jev is unavailable, intel is missing, or the API call fails.
     """
-    if not intel or not any(
-        str(intel.get(k, "")).strip()
-        for k in ("social_connections", "adverse_media", "call_registry", "ecommerce_purchases", "expenditure_shifts")
-    ):
+    all_keys = (
+        "upi_remark_and_reason",
+        "qr_payee_mismatch",
+        "call_registry",
+        "shared_chat_complaint",
+        "expenditure_shifts",
+        "social_connections",
+        "adverse_media",
+        "ecommerce_purchases",
+    )
+    if not intel or not any(str(intel.get(k, "")).strip() for k in all_keys):
         return None
     client = _client()
     if client is None:
@@ -352,13 +363,21 @@ def analyze_unstructured_nexus(
     try:
         from typesafe_sdk import Choice, Noul, Score
 
+        story = intel.get("upi_remark_and_reason") or intel.get("adverse_media") or ""
+        if txn and txn.get("upi_remark") and txn["upi_remark"] not in story:
+            story = f"UPI remark='{txn['upi_remark']}'. {story}".strip()
+        qr_info = intel.get("qr_payee_mismatch") or intel.get("ecommerce_purchases") or ""
+        call_sms = intel.get("call_registry") or ""
+        shared_chat = intel.get("shared_chat_complaint") or intel.get("social_connections") or ""
+        spend_shift = intel.get("expenditure_shifts") or ""
+
         state: Dict[str, Any] = {
             "unstructured_intelligence": {
-                "social_connections": intel.get("social_connections", ""),
-                "adverse_media": intel.get("adverse_media", ""),
-                "call_registry": intel.get("call_registry", ""),
-                "ecommerce_purchases": intel.get("ecommerce_purchases", ""),
-                "expenditure_shifts": intel.get("expenditure_shifts", ""),
+                "upi_remark_and_reason": story,
+                "qr_payee_mismatch": qr_info,
+                "call_sms_pressure_context": call_sms,
+                "shared_chat_complaint": shared_chat,
+                "expenditure_shifts": spend_shift,
             }
         }
         if intel.get("life_event_context"):
@@ -371,6 +390,10 @@ def analyze_unstructured_nexus(
                 "merchant_category": txn.get("merchant_category"),
                 "device_type": txn.get("device_type"),
                 "hour_of_day": txn.get("hour_of_day"),
+                "ongoing_call": bool(txn.get("ongoing_call", False)),
+                "screen_sharing_active": bool(txn.get("screen_sharing_active", False)),
+                "remote_access_app_new": bool(txn.get("remote_access_app_new", False)),
+                "upi_remark": txn.get("upi_remark"),
             }
         if score:
             state["scoring_context"] = {
@@ -381,47 +404,47 @@ def analyze_unstructured_nexus(
         resp = client.system_one(
             state=mask_obj(state),
             questions={
-                "social_nexus_exposed": Noul(
-                    instructions="Does social_connections reveal a nexus to mule recruiters, shell networks, or illicit payout channels?",
+                "payment_story_mismatch": Noul(
+                    instructions="Do the UPI remark and customer's 'Why are you paying?' reason indicate a scam/pretext rather than a coherent verified reason?",
                     criteria={
-                        "true": "Linked to mule/commission groups, suspended handlers, struck-off directors, or illicit/leak channels.",
-                        "false": "Ordinary personal, family, alumni, or verified business social connections.",
+                        "true": "Scripted/scam remark (refund, customs clearance, KYC fee, task deposit) or inconsistent reason for a brand-new payee.",
+                        "false": "Clear, benign, verified reason matching the customer's life event or routine commerce (e.g. wedding caterer, hospital receipt).",
                     },
                 ),
-                "adverse_media_relevant": Noul(
-                    instructions="Does adverse_media link this applicant or close nexus to dubious financial/fraud news (excluding unrelated namesakes)?",
+                "qr_payee_mismatch_risk": Noul(
+                    instructions="Does qr_payee_mismatch expose impersonation between the QR poster/link label and the actual payee VPA?",
                     criteria={
-                        "true": "Applicant, close associate, or directly matched syndicate is cited in cybercrime, scam, hawala, or regulatory alerts.",
-                        "false": "Clean media, unrelated namesake with mismatched IDs/city, or general consumer alert only.",
+                        "true": "Poster/link advertises a utility, bank, courier, or portal while resolving to an unrelated personal VPA or rotated handles.",
+                        "false": "QR display name matches a verified merchant/business VPA with zero impersonation.",
                     },
                 ),
-                "call_registry_nexus": Noul(
-                    instructions="Does call_registry expose coordination with suspect handlers, spoofed bank/KYC calls, or pre-debit coercion?",
+                "call_sms_pressure_nexus": Noul(
+                    instructions="Do live session pressure flags (ongoing call, screen sharing, new remote-access app), pre-payment SMS, or call details show live scam coaching?",
                     criteria={
-                        "true": "VoIP handler clusters shared across flagged VPAs, spoofed bank support calls, or intense pre-debit coercion calls.",
-                        "false": "Routine calls to saved family, workplace, suppliers, or local delivery contacts.",
+                        "true": "Active screen share/remote-access app, coerced call during checkout, fake KYC/OTP SMS, or shared handler VoIP cluster.",
+                        "false": "No screen-share/remote app pressure; routine personal/family or merchant calls only.",
                     },
                 ),
-                "ecommerce_layering_signal": Noul(
-                    instructions="Do recent ecommerce_purchases indicate cash-out, layering, or burner infrastructure rather than normal consumption?",
+                "shared_chat_complaint_risk": Noul(
+                    instructions="Does user-shared chat/complaint evidence (WhatsApp/Telegram screenshot or complaint text) reveal scam coaching or mule recruitment?",
                     criteria={
-                        "true": "High-resale gift vouchers, bullion, SIM hardware, third-party/cross-state pickups, or rapid test micro-vouchers.",
-                        "false": "Normal household, grocery, apparel, appliance, or verified store restocking orders.",
+                        "true": "User-submitted chat screenshot or complaint describes threat tactics, task-payout scripts, or KYC impersonation.",
+                        "false": "Clean voluntary receipt/invoice upload or no scam chat/complaint submitted.",
                     },
                 ),
                 "expenditure_shift_unexplained": Noul(
-                    instructions="Is expenditure_shifts an unexplainable jump vs baseline without a plausible life-event or income source?",
+                    instructions="Is expenditure_shifts an unexplainable jump or cash-out pattern without a plausible life-event or income source?",
                     criteria={
-                        "true": "Sharp unexplained outflow surge in amount, channel, or late-night timing with no matching credit.",
-                        "false": "Aligned with baseline or explained by wedding, medical, seasonal event, bonus, or recurring merchant trade.",
+                        "true": "Sharp unexplained outflow surge, gift-voucher cash-out, or late-night anomaly with no matching credit.",
+                        "false": "Aligned with baseline or explained by wedding, medical bill, bonus, or recurring merchant restocking.",
                     },
                 ),
                 "nexus_severity_score": Score(
-                    instructions="Connect the dots across all 5 unstructured feeds and assign an overall cross-channel nexus severity score (0-4).",
+                    instructions="Connect the dots across all 5 consent-first & payment-flow clues and assign overall scam/nexus severity (0-4).",
                     criteria=_NEXUS_SEVERITY_CRITERIA,
                 ),
                 "primary_nexus_driver": Choice(
-                    instructions="Identify the single strongest unstructured nexus driver (or no_nexus if benign/explained).",
+                    instructions="Identify the single strongest unstructured driver (or no_nexus if benign/explained).",
                     criteria=_NEXUS_DRIVER_CRITERIA,
                 ),
             },
@@ -429,10 +452,10 @@ def analyze_unstructured_nexus(
         sev = resp.scores["nexus_severity_score"]
         drv = resp.choices["primary_nexus_driver"]
         return JevNexusAssessment(
-            social_nexus_prob=round(float(resp.nouls["social_nexus_exposed"].noul), 4),
-            adverse_media_prob=round(float(resp.nouls["adverse_media_relevant"].noul), 4),
-            call_registry_prob=round(float(resp.nouls["call_registry_nexus"].noul), 4),
-            ecommerce_layering_prob=round(float(resp.nouls["ecommerce_layering_signal"].noul), 4),
+            payment_story_mismatch_prob=round(float(resp.nouls["payment_story_mismatch"].noul), 4),
+            qr_payee_mismatch_prob=round(float(resp.nouls["qr_payee_mismatch_risk"].noul), 4),
+            call_sms_pressure_prob=round(float(resp.nouls["call_sms_pressure_nexus"].noul), 4),
+            shared_chat_complaint_prob=round(float(resp.nouls["shared_chat_complaint_risk"].noul), 4),
             expenditure_shift_prob=round(float(resp.nouls["expenditure_shift_unexplained"].noul), 4),
             nexus_severity_score=round(float(sev.score), 3),
             nexus_severity_confidence=round(float(sev.confidence or 0.0), 4),

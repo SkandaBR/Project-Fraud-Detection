@@ -100,11 +100,13 @@ rate_limiter = RateLimiter()
 
 # ---------------------------------------------------------------- L4 ------- #
 _PII_PATTERNS: List[Tuple[re.Pattern, str]] = [
-    (re.compile(r"\b[\w.\-]{2,}@(ok\w+|ybl|paytm|upi|ibl|axl|apl|sbi|icici|hdfcbank)\b", re.I), "[VPA]"),
+    (re.compile(r"\b[\w.\-]{2,}@(ok\w+|ybl|paytm|upi|ibl|axl|apl|sbi|icici|hdfcbank|axisbank|kotak|yesbank|airtel)\b", re.I), "[VPA]"),
     (re.compile(r"\b[\w.+\-]+@[\w\-]+\.[\w.]+\b"), "[EMAIL]"),
     (re.compile(r"\b(?:\d[ -]?){12,19}\b"), "[ACCOUNT/CARD]"),
     (re.compile(r"(?<![\w+])(?:\+91[ -]?)?[6-9]\d{9}(?!\d)"), "[PHONE]"),
     (re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b"), "[PAN]"),
+    (re.compile(r"\b(?:otp|one[- ]time[- ]password|passcode|verification[- ]code)\b(?:\s*(?:is|was|:|#|-|code))*\s*\d{4,8}\b", re.I), "[OTP]"),
+    (re.compile(r"\b\d{4,8}\b(?=\s*(?:is your|is the)?\s*(?:otp|one[- ]time[- ]password|verification code)\b)", re.I), "[OTP]"),
 ]
 
 

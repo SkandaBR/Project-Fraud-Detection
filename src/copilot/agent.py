@@ -240,9 +240,9 @@ def report(state: CaseState) -> dict:
         if jev_nex is not None:
             prompt += (
                 f"\nSystem One (Jev) unstructured nexus prior: severity={jev_nex.nexus_severity_score:.1f}/4, "
-                f"primary_driver={jev_nex.primary_driver}, social_p={jev_nex.social_nexus_prob:.2f}, "
-                f"adverse_media_p={jev_nex.adverse_media_prob:.2f}, call_registry_p={jev_nex.call_registry_prob:.2f}, "
-                f"ecommerce_p={jev_nex.ecommerce_layering_prob:.2f}, spend_shift_p={jev_nex.expenditure_shift_prob:.2f}."
+                f"primary_driver={jev_nex.primary_driver}, story_mismatch_p={jev_nex.payment_story_mismatch_prob:.2f}, "
+                f"qr_mismatch_p={jev_nex.qr_payee_mismatch_prob:.2f}, pressure_call_p={jev_nex.call_sms_pressure_prob:.2f}, "
+                f"shared_chat_p={jev_nex.shared_chat_complaint_prob:.2f}, spend_shift_p={jev_nex.expenditure_shift_prob:.2f}."
             )
         try:
             out: CopilotOutput = runner.invoke([_system(state), *_answered_only(msgs), HumanMessage(prompt)])

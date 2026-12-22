@@ -1,22 +1,25 @@
-"""Synthetic unstructured OSINT & behavioural intelligence generator.
+"""Synthetic consent-first & payment-flow unstructured intelligence generator.
 
     uv run python -m scripts.generate_unstructured_intel
 
-Generates realistic, messy unstructured dossiers across 5 cross-channel signals
+Generates realistic unstructured dossiers across 5 consent-first & in-flow signals
 linked to real `entity_key`s (`VPA:Uxxxxxx`) in `upi_transactions_synthetic.csv`
 and open cases in `data/cases.db`:
-  1. social_connections  - social media / messaging-group nexus links
-  2. adverse_media       - news / regulatory mentions (including namesake noise)
-  3. call_registry       - CDR / call-log narrative exposing handler or spoof calls
-  4. ecommerce_purchases - recent e-commerce order trail (cash-out / layering vs normal)
-  5. expenditure_shifts  - unexplained spend/lifestyle shifts vs historical baseline
+  1. upi_remark_and_reason - UPI payment remark ("refund", "customs charge") +
+                             "Why are you paying?" check on flagged payments
+  2. qr_payee_mismatch     - QR poster label vs. actual payee UPI handle mismatch
+  3. call_registry         - Live pressure (active call / screen share / remote app)
+                             + pre-payment fake KYC/OTP SMS or reported unknown call
+  4. shared_chat_complaint - User-shared WhatsApp/Telegram screenshot or complaint text
+                             (no silent background social-media scraping)
+  5. expenditure_shifts    - Spend jumps / cash-out trail vs. normal customer baseline
 
 Design note:
   * Fraudulent entities (ATO, MULE, SCAM, TESTING) receive realistic multi-signal
-    corroboration (with occasional partial signals).
-  * Genuine entities mostly receive benign narratives, plus ~15% "hard negative"
-    benign anomalies (wedding/hospital spend, namesake civic news, trader purchases)
-    so TypeSafe Jev must reason over context rather than matching keywords.
+    corroboration across payment-flow and consented clues.
+  * Genuine entities mostly receive clean baselines, plus ~15% "hard negative"
+    benign anomalies (family wedding caterer, hospital deposit, shop restocking)
+    so TypeSafe Jev reasons over payment story & context instead of keywords.
 """
 from __future__ import annotations
 
@@ -25,7 +28,7 @@ import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 import numpy as np
 import pandas as pd
@@ -38,92 +41,92 @@ _CITIES = ["Mumbai", "Delhi", "Bengaluru", "Hyderabad", "Pune", "Jaipur", "Luckn
 
 # Named archetypes for interactive UI presets & deterministic tests
 NEXUS_PRESETS: Dict[str, Dict[str, Any]] = {
-    "Mule Syndicate + Handler Call + Gift Cards": {
-        "social_connections": (
-            "Applicant follows 3 public Telegram channels ('FastP2P Commission Hub', 'UPI Rent Desk') "
-            "and shares 2 mutual Instagram/X connections with suspended mule handler handle @vikram_fx9."
+    "Coached Scam Call + Fake QR + Customs Remark": {
+        "upi_remark_and_reason": (
+            "UPI remark: 'Customs parcel clearance fee'. When prompted 'Why are you paying?', "
+            "user typed: 'Courier agent told me to pay urgently to release seized parcel'."
         ),
-        "adverse_media": (
-            "Local cyber-cell bulletin (Nov 2024) named an associated syndicate recruiter in a fake "
-            "task-commission and mule-account rental investigation across two tier-2 cities."
+        "qr_payee_mismatch": (
+            "Scanned QR poster displayed 'India Post Customs Helpdesk', but underlying UPI ID "
+            "resolves to an unverified personal handle (amit.verify91@okaxis) registered 6 days ago."
         ),
         "call_registry": (
-            "6 incoming VoIP/virtual-number calls (42-110s each) from cluster ID CDR-H77 within 20 minutes "
-            "before rapid outbound P2P transfers; same caller ID contacted 4 other flagged VPAs this week."
+            "Live pressure: Ongoing 18-minute call from +91 9876543210 during checkout + SMS 2 mins "
+            "earlier: 'Urgent customs hold, OTP 482910 to verify parcel'."
         ),
-        "ecommerce_purchases": (
-            "Purchased INR 18,500 in digital brand gift vouchers and 2 unlocked dual-SIM routers shipped "
-            "to a pickup locker in a different state (Noida) within 48 hours."
+        "shared_chat_complaint": (
+            "User shared WhatsApp chat screenshot from 'Customs Officer': 'Pay INR 28,000 in 10 mins "
+            "on this QR or police verification starts; stay on call while paying.'"
         ),
         "expenditure_shifts": (
-            "7-day outbound spend jumped 11.4x vs 90-day baseline (from INR 620/txn groceries to "
-            "INR 28,000+ rapid P2P & voucher purchases) with no matching salary or business credit."
+            "Sudden INR 28,000 lump-sum transfer to first-time personal VPA vs typical INR 620 "
+            "daytime grocery and utility baseline."
         ),
     },
-    "ATO Spoof Call + Mismatched E-Commerce": {
-        "social_connections": (
-            "Clean personal LinkedIn and family WhatsApp presence; however, device telemetry notes a "
-            "newly linked Web session from an unrecognized browser fingerprint."
+    "ATO Remote App + KYC SMS + Spend Spike": {
+        "upi_remark_and_reason": (
+            "UPI remark: 'KYC verification refund INR 1 -> 45,000'. User reason prompt timed out "
+            "during unrecognized Web session; payee is a brand-new P2P VPA."
         ),
-        "adverse_media": (
-            "No direct adverse news on applicant; regional consumer portal warns of impersonators "
-            "posing as bank KYC support agents targeting customers of the same home bank."
+        "qr_payee_mismatch": (
+            "Screen-casted QR labelled 'HDFC Reward Refund Portal' resolved to a third-party "
+            "personal handle instead of an official merchant VPA."
         ),
         "call_registry": (
-            "14-minute incoming call from an unverified toll-free-like VoIP mask ('Bank-KYC-Desk') "
-            "ending 4 minutes before the high-value Web UPI debit and OTP retry burst."
+            "Live pressure: Active screen sharing + AnyDesk remote-access app installed 11 mins "
+            "before debit; SMS received: 'Bank KYC suspended, call +91 9820112233, OTP 731904'."
         ),
-        "ecommerce_purchases": (
-            "Sudden cart checkout for a flagship smartphone (INR 64,990) and electronics accessories "
-            "placed via Web with express store-pickup assigned to an unknown third-party recipient."
+        "shared_chat_complaint": (
+            "User submitted post-alert support note: 'Caller asked me to install remote support "
+            "app to claim cashback refund and told me not to hang up.'"
         ),
         "expenditure_shifts": (
-            "Abrupt late-night high-value Web debit (38x typical ticket size) breaking a 6-month "
-            "daytime Android-only grocery and utility payment pattern."
+            "Abrupt 38x late-night Web debit + digital gift voucher attempt breaking a 6-month "
+            "daytime mobile grocery baseline."
         ),
     },
-    "Adverse News + Hawala / Shell Nexus": {
-        "social_connections": (
-            "Connected on Facebook and X with two directors of an unlisted trading firm recently struck "
-            "off the registrar; frequent tags in unregistered crypto-arbitrage groups."
+    "Mule Syndicate + Shared Chat + Voucher Cashout": {
+        "upi_remark_and_reason": (
+            "UPI remark: 'Commission settlement task-4'. On high-risk prompt 'Why are you paying?', "
+            "sender gave vague reply: 'Online part-time job deposit to unlock payout'."
         ),
-        "adverse_media": (
-            "Named in a regional financial daily report regarding an Enforcement inquiry into dubious "
-            "unregulated betting-app settlement accounts and layered P2P pass-through entities."
+        "qr_payee_mismatch": (
+            "Poster showed 'Instant Task Payout Portal', while destination UPI maps to 4 unrelated "
+            "individual handles rotated within 48 hours."
         ),
         "call_registry": (
-            "Repeated late-night international VoIP callbacks and 9 short 15-second coordination calls "
-            "with two unregistered prepaid numbers immediately preceding INR 45,000+ P2P debits."
+            "6 short incoming VoIP calls from cluster CDR-H77 right before outbound P2P bursts + "
+            "SMS link to fake telegram-task settlement form."
         ),
-        "ecommerce_purchases": (
-            "Bought INR 34,000 of 24K minted gold coins and prepaid forex-card top-ups over 3 days, "
-            "inconsistent with declared salaried profile."
+        "shared_chat_complaint": (
+            "Customer shared Telegram group chat ('FastP2P Task Desk' by @vikram_fx9): instructs "
+            "recruits to forward incoming deposits into brand gift vouchers and dual-SIM payouts."
         ),
         "expenditure_shifts": (
-            "Unexplained 9.2x surge in monthly cash-equivalent outflows (bullion, vouchers, round-amount P2P) "
-            "while declared account inflows remained flat."
+            "7-day outbound spend jumped 11.4x (INR 18,500 gift vouchers + rapid P2P pass-throughs) "
+            "with zero matching salary or business income."
         ),
     },
-    "Benign Noise (Wedding + Namesake News — False Positive Trap)": {
-        "social_connections": (
-            "Active alumni network, verified workplace colleagues, and immediate family contacts; "
-            "no links to flagged handles or suspicious commission groups."
+    "Benign Noise (Wedding + Verified Reason — False Positive Trap)": {
+        "upi_remark_and_reason": (
+            "UPI remark: 'Sister wedding catering advance'. On flagged prompt 'Why are you paying?', "
+            "customer confirmed paying registered family event caterer with invoice attached."
         ),
-        "adverse_media": (
-            "A different individual sharing the same surname appeared in a 2022 municipal tender dispute "
-            "in another state; DOB, city, and PAN mismatch confirm unrelated namesake."
+        "qr_payee_mismatch": (
+            "QR poster ('Shree Ganesh Caterers') matches verified merchant GST VPA cleanly; "
+            "payee confirmed as established business account."
         ),
         "call_registry": (
-            "Normal call cadence to saved family contacts, registered wedding caterer, and local courier "
-            "numbers; zero calls from flagged handler clusters or spoofed bank numbers."
+            "No ongoing pressure call, zero screen sharing, zero remote-access apps; routine "
+            "daytime calls only with family and the wedding caterer."
         ),
-        "ecommerce_purchases": (
-            "Recent orders include ethnic apparel (INR 14,200), home kitchen appliances, and travel tickets "
-            "delivered to the customer's registered home address in their home city."
+        "shared_chat_complaint": (
+            "Customer voluntarily attached caterer quotation PDF and sister's wedding card to "
+            "clear the high-value check; zero scam or coercion indicators."
         ),
         "expenditure_shifts": (
-            "Temporary 4.5x spend increase over the past 10 days aligns with documented family wedding "
-            "bookings and a recent annual bonus credit on record."
+            "Temporary 4.5x spend jump this week aligns with documented wedding bookings, "
+            "home appliances, and recent annual bonus credit on record."
         ),
     },
 }
@@ -152,25 +155,25 @@ def _build_dossier(
         return {
             "entity_key": entity_key,
             "dossier_profile": "synthetic_mule_nexus",
-            "social_connections": (
-                f"{alias} joined 2 public Telegram 'P2P payout / account-rent' channels and shares mutual "
-                f"connections with flagged recruiter handle @cashout_{int(rng.integers(10, 99))}."
+            "upi_remark_and_reason": (
+                f"UPI remark: 'Commission settlement / job fee'. On high-risk check 'Why are you paying?', "
+                f"{alias} gave inconsistent explanation ('prepaid task deposit to unlock earnings')."
             ),
-            "adverse_media": (
-                f"Cybercrime advisory in {state} highlighted a mule-account recruitment ring using college/gig "
-                f"groups to layer rapid UPI transfers; an associate in {alias}'s network was cited."
+            "qr_payee_mismatch": (
+                f"Scanned QR displayed 'E-Commerce Vendor Desk', but resolves to a newly created "
+                f"personal VPA used across {linked_cnt} flagged accounts in {other_city}."
             ),
             "call_registry": (
-                f"{int(rng.integers(4, 11))} short incoming VoIP calls from shared handler cluster {handler_id} "
-                f"within 30 mins prior to outbound P2P bursts; {handler_id} also called {linked_cnt} other flagged VPAs."
+                f"{int(rng.integers(4, 11))} short incoming VoIP calls from handler cluster {handler_id} "
+                f"during checkout + SMS urging rapid forwarding of received credits."
             ),
-            "ecommerce_purchases": (
-                f"Purchased INR {int(rng.integers(8, 28)) * 1000:,} in digital gift vouchers and unlocked dual-SIM "
-                f"devices delivered to a pickup point in {other_city}."
+            "shared_chat_complaint": (
+                f"User-shared Telegram screenshot shows group 'P2P Task Payouts' run by recruiter "
+                f"@cashout_{int(rng.integers(10, 99))} coaching members to split inflows."
             ),
             "expenditure_shifts": (
-                f"Outbound P2P and voucher spend jumped {ratio}x vs baseline (typical INR {avg_amt:,.0f}) "
-                f"with rapid pass-through turnover and no corresponding income credit."
+                f"Outbound P2P and digital gift voucher spend jumped {ratio}x vs baseline (typical INR {avg_amt:,.0f}) "
+                f"with rapid pass-through turnover and no matching salary credit."
             ),
         }
 
@@ -179,25 +182,25 @@ def _build_dossier(
         return {
             "entity_key": entity_key,
             "dossier_profile": "synthetic_ato_nexus",
-            "social_connections": (
-                f"Ordinary personal contacts for {alias}, but OSINT telemetry shows credentials leaked in a "
-                f"recent third-party phishing dump and a new untrusted Web session."
+            "upi_remark_and_reason": (
+                f"UPI remark: 'KYC verification / cashback refund'. High-risk reason check flagged: "
+                f"unfamiliar new payee and scripted refund wording."
             ),
-            "adverse_media": (
-                f"No dubious news on {alias}; {bank} issued a regional fraud alert this week warning of "
-                f"remote-access KYC-update scams targeting retail UPI users in {state}."
+            "qr_payee_mismatch": (
+                f"Poster/link claimed '{bank} KYC Verification Desk', while underlying handle "
+                f"is an unrelated personal account."
             ),
             "call_registry": (
-                f"{call_mins}-minute call from an unverified VoIP number spoofing '{bank} Support' ended "
-                f"just {int(rng.integers(2, 9))} minutes before high-value Web/new-device debits."
+                f"Live pressure: Screen sharing + remote-access app active during {call_mins}-minute "
+                f"call from spoofed '{bank} Support'; pre-debit fake KYC SMS & OTP prompt arrived 3 mins prior."
             ),
-            "ecommerce_purchases": (
-                f"Unusual Web checkout for high-resale electronics (INR {int(rng.integers(22, 65)) * 1000:,}) "
-                f"with express pickup assigned to a third-party name in {other_city}."
+            "shared_chat_complaint": (
+                f"Customer submitted complaint note after alert: impersonator posed as bank agent on "
+                f"call and sent fake KYC APK link via SMS."
             ),
             "expenditure_shifts": (
-                f"Abrupt {ratio}x single-session spend spike at unusual hours, breaking {alias}'s historical "
-                f"INR {avg_amt:,.0f} everyday mobile-app payment baseline."
+                f"Abrupt {ratio}x single-session spend spike + high-resale electronics attempt at unusual hour, "
+                f"breaking {alias}'s historical INR {avg_amt:,.0f} baseline."
             ),
         }
 
@@ -205,21 +208,21 @@ def _build_dossier(
         return {
             "entity_key": entity_key,
             "dossier_profile": "synthetic_scam_nexus",
-            "social_connections": (
-                f"{alias} interacted with a sponsored 'high-return IPO/investment advisory' WhatsApp group "
-                f"flagged by two other complainants in {state}."
+            "upi_remark_and_reason": (
+                f"UPI remark: 'Customs charge / clearance release'. When asked 'Why are you paying?', "
+                f"customer wrote: 'Urgent parcel/police verification settlement'."
             ),
-            "adverse_media": (
-                f"State EOW circular warned of fake 'digital arrest / customs parcel' and fraudulent wealth "
-                f"advisory syndicates matching the counterparty pattern seen in {state}."
+            "qr_payee_mismatch": (
+                f"QR card showed 'Electricity Board / Courier Clearance' but underlying payee is a "
+                f"personal VPA mismatching the official biller name."
             ),
             "call_registry": (
-                f"{int(rng.integers(5, 14))} persistent incoming calls (total {int(rng.integers(25, 65))} mins) "
-                f"from an unregistered international/VoIP number immediately preceding large P2P transfers."
+                f"Live pressure: Ongoing {int(rng.integers(15, 45))}-min call from unknown number + "
+                f"threatening SMS before lump-sum P2P transfer."
             ),
-            "ecommerce_purchases": (
-                f"No unusual e-commerce goods; minor prepaid recharge before sudden liquidation-style P2P "
-                f"outflows totaling INR {max_amt:,.0f}."
+            "shared_chat_complaint": (
+                f"User shared WhatsApp chat screenshot showing pressure tactics ('Pay immediately or face "
+                f"legal disconnection / customs seizure; do not tell bank staff')."
             ),
             "expenditure_shifts": (
                 f"Unexplained {ratio}x lump-sum outflow spike (INR {max_amt:,.0f} vs typical INR {avg_amt:,.0f}) "
@@ -231,21 +234,20 @@ def _build_dossier(
         return {
             "entity_key": entity_key,
             "dossier_profile": "synthetic_testing_nexus",
-            "social_connections": (
-                f"Linked IP/device fingerprint overlaps with a forum handle querying automated UPI "
-                f"validation and micro-debit testing scripts."
+            "upi_remark_and_reason": (
+                "Repeated 'test refund / verification INR 1' remarks followed by sudden high-value "
+                "transfer to unverified payee."
             ),
-            "adverse_media": (
-                f"Regional fintech bulletin flagged credential-stuffing probes targeting {bank} accounts "
-                f"in {state} over the past 14 days."
+            "qr_payee_mismatch": (
+                "Merchant label 'Wallet Top-up Test' mismatched personal VPAs rotating every few minutes."
             ),
             "call_registry": (
-                f"Minimal voice activity; 2 brief missed calls from an unverified virtual SMS-relay number "
-                f"right before rapid small failed attempts and a larger follow-on debit."
+                "No live voice coercion, but 4 SMS OTP probes and virtual relay pings landed "
+                "minutes before the micro-debit burst."
             ),
-            "ecommerce_purchases": (
-                f"Rapid sequence of INR 100–500 digital voucher and game-credit tests across 3 merchants "
-                f"prior to a INR {max_amt:,.0f} attempt."
+            "shared_chat_complaint": (
+                f"Complaint log reports repeated unauthorized small OTP/UPI probes targeting {bank} "
+                f"users in {state}."
             ),
             "expenditure_shifts": (
                 f"Sudden burst of micro-failures followed by a {ratio}x jump in debit attempt size "
@@ -253,27 +255,26 @@ def _build_dossier(
             ),
         }
 
-    # Genuine entity: ~85% clean baseline, ~15% benign-anomaly / namesake false-positive trap
+    # Genuine entity: ~85% clean baseline, ~15% benign-anomaly false-positive trap
     roll = float(rng.random())
     if roll < 0.08:
         return {
             "entity_key": entity_key,
             "dossier_profile": "benign_namesake_and_wedding",
-            "social_connections": (
-                f"{alias} maintains verified family, college alumni, and employer connections in {state}; "
-                f"no links to suspicious handles or payout groups."
+            "upi_remark_and_reason": (
+                f"UPI remark: 'Family wedding booking'. When asked 'Why are you paying?', {alias} "
+                f"confirmed sister's wedding venue & caterer payment."
             ),
-            "adverse_media": (
-                f"An unrelated individual with a similar name ('{alias.split()[0]} S.') appeared in a 2021 "
-                f"local zoning dispute in {other_city}; age and PAN mismatch confirm benign namesake."
+            "qr_payee_mismatch": (
+                f"QR poster ('{state} Heritage Banquet & Caterers') matches verified GST merchant VPA cleanly."
             ),
             "call_registry": (
-                f"Routine calls to saved family numbers, registered event vendors, and local merchants; "
-                f"no calls from flagged handler clusters or spoofed support lines."
+                "No ongoing pressure call, zero screen share, zero remote-access apps; normal calls "
+                "only with family members and the registered wedding caterer."
             ),
-            "ecommerce_purchases": (
-                f"Recent orders for festive apparel and household appliances (INR {int(rng.integers(6, 22)) * 1000:,}) "
-                f"shipped to {alias}'s registered home address in {state}."
+            "shared_chat_complaint": (
+                f"Customer voluntarily uploaded caterer invoice and wedding invite to confirm the payment; "
+                f"no scam threat or manipulation found."
             ),
             "expenditure_shifts": (
                 f"Temporary {min(ratio, 5.2)}x spend increase aligns with documented seasonal/family event "
@@ -284,18 +285,18 @@ def _build_dossier(
         return {
             "entity_key": entity_key,
             "dossier_profile": "benign_trader_or_travel",
-            "social_connections": (
-                f"{alias} runs a registered neighbourhood retail/services page in {state} with genuine "
-                f"local customer reviews and supplier contacts."
+            "upi_remark_and_reason": (
+                "UPI remark: 'Weekly shop inventory restock'. Customer confirmed routine wholesale supply order."
             ),
-            "adverse_media": "No adverse news, regulatory notices, or dubious entity mentions found.",
+            "qr_payee_mismatch": (
+                f"Wholesale supplier QR matches verified business VPA in {state}; zero mismatch."
+            ),
             "call_registry": (
-                "Steady daytime calls with registered suppliers, delivery partners, and repeat local "
-                "customers; zero overlap with suspect CDR clusters."
+                "No pressure signals or fake KYC SMS; steady daytime calls with registered distributors "
+                "and delivery partners."
             ),
-            "ecommerce_purchases": (
-                f"Bulk restocking of routine store consumables (INR {int(rng.integers(4, 15)) * 1000:,}) "
-                f"delivered to verified shop address in {state}."
+            "shared_chat_complaint": (
+                f"Verified supplier order receipt shared by merchant; zero customer complaint on file."
             ),
             "expenditure_shifts": (
                 "Higher-than-average P2P/P2M turnover reflects small-merchant inventory restocking, "
@@ -305,18 +306,17 @@ def _build_dossier(
     return {
         "entity_key": entity_key,
         "dossier_profile": "benign_clean",
-        "social_connections": (
-            f"Verified personal and workplace contacts for {alias} in {state}; no suspicious group "
-            f"memberships or shared mule handles."
+        "upi_remark_and_reason": (
+            f"Routine UPI remark ('groceries / utility'); normal checkout outside high-risk prompt."
         ),
-        "adverse_media": "No adverse media, cyber-cell alerts, or regulatory mentions linked to applicant.",
+        "qr_payee_mismatch": (
+            "Registered merchant QR poster matches verified payee UPI handle."
+        ),
         "call_registry": (
-            "Normal personal and delivery call pattern with saved contacts; no anomalous pre-transaction "
-            "VoIP or handler-cluster activity."
+            "No ongoing call, screen sharing, remote-access app, or suspicious pre-payment SMS."
         ),
-        "ecommerce_purchases": (
-            f"Routine groceries, mobile recharge, and household orders (~INR {avg_amt:,.0f} avg) delivered "
-            f"to registered home address."
+        "shared_chat_complaint": (
+            "No user-shared scam screenshot or fraud complaint on record."
         ),
         "expenditure_shifts": (
             "Monthly spend remains aligned with historical baseline and declared customer profile."
@@ -342,8 +342,8 @@ def _open_case_entity_keys() -> set[str]:
 
 
 def generate(
-    data_path: Path | None = None,
-    out_path: Path | None = None,
+    data_path: Optional[Path] = None,
+    out_path: Optional[Path] = None,
     max_benign: int = 600,
     seed: int = 42,
 ) -> dict:
@@ -367,7 +367,6 @@ def generate(
     df["fraud_flag"] = df.get("fraud_flag", pd.Series(0, index=df.index)).fillna(0).astype(int)
 
     case_keys = _open_case_entity_keys()
-    # Aggregate per entity_key
     agg = (
         df.groupby("entity_key", sort=False)
         .agg(

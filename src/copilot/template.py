@@ -77,9 +77,9 @@ def build_report(
             factors.append(
                 Evidence(
                     claim=(
-                        f"Cross-channel unstructured intel evaluated across social, adverse media, call registry, "
-                        f"e-commerce, and expenditure feeds: Jev nexus severity {jev_nexus.nexus_severity_score:.1f}/4 "
-                        f"(primary driver: {jev_nexus.primary_driver.replace('_', ' ')})."
+                        f"Consent-first & payment-flow intel evaluated across UPI remark/reason, QR vs payee ID, "
+                        f"live pressure/SMS/calls, shared chat/complaint, and spend shifts: Jev nexus severity "
+                        f"{jev_nexus.nexus_severity_score:.1f}/4 (primary driver: {jev_nexus.primary_driver.replace('_', ' ')})."
                     ),
                     source_tool="get_unstructured_intel",
                 )
@@ -87,7 +87,7 @@ def build_report(
         else:
             factors.append(
                 Evidence(
-                    claim="Unstructured OSINT dossier retrieved across social connections, adverse media, call registry, e-commerce, and expenditure shifts.",
+                    claim="Consent-first unstructured dossier retrieved across UPI remark/reason, QR vs payee ID, SMS/call pressure, shared chat/complaint, and spend shifts.",
                     source_tool="get_unstructured_intel",
                 )
             )

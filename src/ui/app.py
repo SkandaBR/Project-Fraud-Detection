@@ -75,6 +75,7 @@ _QUESTION_PRESETS = {
 }
 
 _SIM_PRESETS = {
+    "Coached Scam Call + Screen Share (REVIEW — R007 Live Pressure)": {"amount": 18000.0, "ttype": "P2P", "device": "Android", "hour": 15, "merchant": "Other", "bank": "HDFC", "ongoing_call": True, "screen_sharing_active": True, "remote_access_app_new": False, "upi_remark": "Customs parcel clearance fee"},
     "Night High-Value Debit (REVIEW — inside Jev ambit)": {"amount": 28000.0, "ttype": "P2P", "device": "Android", "hour": 3, "merchant": "Other", "bank": "ICICI"},
     "Account Takeover Web Debit (REVIEW — inside Jev ambit)": {"amount": 45000.0, "ttype": "P2P", "device": "Web", "hour": 2, "merchant": "Other", "bank": "HDFC"},
     "Limit Breach > 1L (BLOCK — inside Jev ambit)": {"amount": 150000.0, "ttype": "P2P", "device": "Android", "hour": 14, "merchant": "Other", "bank": "SBI"},
@@ -83,25 +84,29 @@ _SIM_PRESETS = {
 
 _LIFE_EVENT_PRESETS = {
     "Use Saved Customer Story": None,
-    "Family Wedding (Bonus + Caterer + Wrong-Person News)": {
-        "life_event_context": "Customer confirmed sister's wedding next week; annual bonus credited; catering and clothes receipts matched.",
-        "social_connections": "Normal family, college friends, and coworkers; wedding planning group.",
-        "adverse_media": "A different person with the same last name was in a 2021 news dispute in another city; ID and birthday do not match.",
-        "call_registry": "Normal calls to saved family numbers, wedding caterer, and local delivery drivers.",
-        "ecommerce_purchases": "Wedding clothes (INR 14,200), catering deposit, and home appliances delivered to customer's home address.",
+    "Family Wedding (Verified Reason + Caterer QR Match)": {
+        "life_event_context": "Customer answered 'Why are you paying?': sister's wedding next week; annual bonus credited; catering invoice matched.",
+        "upi_remark_and_reason": "UPI remark: 'Sister wedding catering advance'. Customer confirmed registered family caterer booking.",
+        "qr_payee_mismatch": "QR poster ('Shree Ganesh Caterers') matches verified business GST VPA cleanly.",
+        "call_registry": "No pressure call, zero screen sharing, zero remote apps; routine calls with family and caterer.",
+        "shared_chat_complaint": "Customer uploaded caterer quotation PDF and wedding invite; no scam coaching found.",
         "expenditure_shifts": "4.5x higher spending this week matches the family wedding bookings and recent bonus.",
     },
     "Medical Emergency (Verified Hospital Bill)": {
-        "life_event_context": "Customer confirmed emergency family hospital stay at Apollo Hospital; hospital receipt matched.",
-        "social_connections": "Normal family and work contacts; no sketchy groups.",
-        "adverse_media": "No bad news or police alerts found.",
-        "call_registry": "Calls only with family members and the hospital desk.",
-        "ecommerce_purchases": "Local pharmacy and medical supplies delivered to home city.",
+        "life_event_context": "Customer answered 'Why are you paying?': emergency family hospital stay at Apollo Hospital; receipt matched.",
+        "upi_remark_and_reason": "UPI remark: 'Hospital admission deposit'. Confirmed emergency medical payment.",
+        "qr_payee_mismatch": "Hospital billing QR matches verified Apollo Hospital merchant handle cleanly.",
+        "call_registry": "No pressure or remote app; calls only with family members and the hospital desk.",
+        "shared_chat_complaint": "Customer uploaded hospital admission slip; zero scam chat or complaint.",
         "expenditure_shifts": "Sudden big payment matches the verified emergency hospital deposit.",
     },
-    "Fraud Ring Story (Scam Calls + Gift Cards)": {
+    "Coached Scam Call + Fake QR + Customs Remark": {
         "life_event_context": "",
-        **intel_gen.NEXUS_PRESETS["Mule Syndicate + Handler Call + Gift Cards"],
+        **intel_gen.NEXUS_PRESETS["Coached Scam Call + Fake QR + Customs Remark"],
+    },
+    "ATO Remote App + KYC SMS + Spend Spike": {
+        "life_event_context": "",
+        **intel_gen.NEXUS_PRESETS["ATO Remote App + KYC SMS + Spend Spike"],
     },
 }
 
@@ -275,6 +280,11 @@ if source_mode == "Simulate New Transaction":
         sim_bank = s5.selectbox("Bank", ["HDFC", "SBI", "ICICI", "Axis", "PNB", "Kotak", "IndusInd", "Yes Bank"],
                                 index=["HDFC", "SBI", "ICICI", "Axis", "PNB", "Kotak", "IndusInd", "Yes Bank"].index(preset["bank"]))
         sim_sender = s6.text_input("Sender ID", value="U004334")
+        p1, p2, p3, p4 = st.columns([1.8, 0.9, 1.0, 1.1])
+        sim_remark = p1.text_input("UPI Remark (optional)", value=preset.get("upi_remark", ""), placeholder="e.g. refund, customs charge, wedding catering")
+        sim_call = p2.checkbox("Ongoing Call", value=bool(preset.get("ongoing_call", False)))
+        sim_share = p3.checkbox("Screen Sharing", value=bool(preset.get("screen_sharing_active", False)))
+        sim_remote = p4.checkbox("New Remote App", value=bool(preset.get("remote_access_app_new", False)))
 
         if st.button("Screen Transaction", type="primary"):
             now = datetime.now(timezone.utc)
@@ -297,6 +307,10 @@ if source_mode == "Simulate New Transaction":
                 day_of_week=now.strftime("%A"),
                 is_weekend=int(now.weekday() >= 5),
                 sender_id=sim_sender.strip() or None,
+                ongoing_call=sim_call,
+                screen_sharing_active=sim_share,
+                remote_access_app_new=sim_remote,
+                upi_remark=sim_remark.strip() or None,
             )
             sim_feats = vel_store.get_features(sim_txn.entity_key, sim_txn.timestamp, sim_txn.amount_inr)
             sim_score = score_txn(sim_txn, sim_feats)
@@ -434,34 +448,34 @@ with uc_head2:
     edit_intel_mode = st.toggle("Add / Change Customer Story", value=False, key=f"edit_toggle:{case_id}")
 
 if not edit_intel_mode:
-    # Clean, visually appreciable 5-card story view
+    # Clean, consent-first 5-card story view (flagged payments only)
     r1c1, r1c2, r1c3 = st.columns(3)
     with r1c1:
         with st.container(border=True):
-            st.markdown("**1. Social Media Connections**")
-            st.caption(base_intel["social_connections"])
+            st.markdown("**1. UPI Remark & Payment Reason**")
+            st.caption(base_intel["upi_remark_and_reason"])
     with r1c2:
         with st.container(border=True):
-            st.markdown("**2. News Mentions**")
-            st.caption(base_intel["adverse_media"])
+            st.markdown("**2. QR Poster vs. Payee ID**")
+            st.caption(base_intel["qr_payee_mismatch"])
     with r1c3:
         with st.container(border=True):
-            st.markdown("**3. Call Log (CDR\\*)**")
+            st.markdown("**3. Live Pressure, SMS & Calls**")
             st.caption(base_intel["call_registry"])
-            st.caption("*CDR = Call Detail Record (phone call log).")
 
     r2c1, r2c2 = st.columns(2)
     with r2c1:
         with st.container(border=True):
-            st.markdown("**4. Recent Online Shopping**")
-            st.caption(base_intel["ecommerce_purchases"])
+            st.markdown("**4. Shared Chat / Complaint Upload**")
+            st.caption(base_intel["shared_chat_complaint"])
+            st.caption("*User-shared only (OTPs & phone numbers auto-masked by L4\\*).")
     with r2c2:
         with st.container(border=True):
             st.markdown("**5. Sudden Spending Changes**")
             st.caption(base_intel["expenditure_shifts"])
 
     if base_intel.get("life_event_context"):
-        st.info(f"**Customer's Verified Story:** {base_intel['life_event_context']}")
+        st.info(f"**Customer's Verified Story ('Why are you paying?'):** {base_intel['life_event_context']}")
 
     edited_payload = None
 else:
@@ -471,7 +485,7 @@ else:
     src_d = _LIFE_EVENT_PRESETS[le_choice] if _LIFE_EVENT_PRESETS[le_choice] is not None else base_intel
 
     le_ctx = st.text_area(
-        "Customer's Explanation (e.g., Wedding, Hospital Bill)",
+        "Why are you paying? / Verified Customer Reason (asked only on risky payments)",
         value=src_d.get("life_event_context", ""),
         height=68,
         placeholder="e.g. Customer confirmed sister's wedding next week; annual bonus credited; catering invoice matched.",
@@ -479,18 +493,18 @@ else:
     )
     ec1, ec2 = st.columns(2)
     with ec1:
-        le_soc = st.text_area("1. Social Media Connections", value=src_d.get("social_connections", ""), height=68, key=f"le_soc:{le_choice}:{case_id}")
-        le_med = st.text_area("2. News Mentions", value=src_d.get("adverse_media", ""), height=68, key=f"le_med:{le_choice}:{case_id}")
-        le_cdr = st.text_area("3. Call Log (CDR)", value=src_d.get("call_registry", ""), height=68, key=f"le_cdr:{le_choice}:{case_id}")
+        le_rmk = st.text_area("1. UPI Remark & Payment Reason", value=src_d.get("upi_remark_and_reason", ""), height=68, key=f"le_rmk:{le_choice}:{case_id}")
+        le_qr = st.text_area("2. QR Poster vs. Payee ID", value=src_d.get("qr_payee_mismatch", ""), height=68, key=f"le_qr:{le_choice}:{case_id}")
+        le_cdr = st.text_area("3. Live Pressure, SMS & Calls", value=src_d.get("call_registry", ""), height=68, key=f"le_cdr:{le_choice}:{case_id}")
     with ec2:
-        le_eco = st.text_area("4. Recent Online Shopping", value=src_d.get("ecommerce_purchases", ""), height=68, key=f"le_eco:{le_choice}:{case_id}")
+        le_chat = st.text_area("4. Shared Chat / Complaint Upload", value=src_d.get("shared_chat_complaint", ""), height=68, key=f"le_chat:{le_choice}:{case_id}")
         le_spd = st.text_area("5. Sudden Spending Changes", value=src_d.get("expenditure_shifts", ""), height=68, key=f"le_spd:{le_choice}:{case_id}")
 
     edited_payload = {
-        "social_connections": le_soc,
-        "adverse_media": le_med,
+        "upi_remark_and_reason": le_rmk,
+        "qr_payee_mismatch": le_qr,
         "call_registry": le_cdr,
-        "ecommerce_purchases": le_eco,
+        "shared_chat_complaint": le_chat,
         "expenditure_shifts": le_spd,
         "life_event_context": le_ctx,
     }
@@ -582,11 +596,11 @@ if raw:
                 f"Primary Driver **`{jn['primary_driver']}`** ({jn['primary_driver_confidence'] * 100:.0f}% conf)"
             )
             bars = [
-                ("Social Nexus", jn["social_nexus_prob"]),
-                ("Adverse Media", jn["adverse_media_prob"]),
-                ("Call Registry", jn["call_registry_prob"]),
-                ("E-Commerce", jn["ecommerce_layering_prob"]),
-                ("Spend Shift", jn["expenditure_shift_prob"]),
+                ("Story / Remark", jn.get("payment_story_mismatch_prob", 0.0)),
+                ("QR vs Payee ID", jn.get("qr_payee_mismatch_prob", 0.0)),
+                ("Pressure / SMS", jn.get("call_sms_pressure_prob", 0.0)),
+                ("Shared Chat", jn.get("shared_chat_complaint_prob", 0.0)),
+                ("Spend Shift", jn.get("expenditure_shift_prob", 0.0)),
             ]
             b_cols = st.columns(5)
             for col, (lbl, p) in zip(b_cols, bars):
