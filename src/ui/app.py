@@ -152,28 +152,28 @@ _SIM_PRESETS = {
         "amount": 28000.0, "ttype": "P2M", "merchant": "Food", "device": "Web", "network": "WiFi",
         "hour": 21, "bank": "SBI", "recv_bank": "HDFC", "state": "Karnataka", "sender_id": "U000061",
         "ongoing_call": False, "screen_sharing_active": False, "remote_access_app_new": False,
-        "upi_remark": "Sister wedding catering advance",
+        "upi_remark": "Shree Ganesh Caterers booking",
         "intel_override": {
-            "life_event_context": "Customer answered 'Why are you paying?': sister's wedding next week; annual bonus credited; catering invoice matched.",
-            "upi_remark_and_reason": "UPI remark: 'Sister wedding catering advance'. Customer confirmed registered family caterer booking.",
-            "qr_payee_mismatch": "QR poster ('Shree Ganesh Caterers') matches verified business GST VPA cleanly.",
-            "call_registry": "No pressure call, zero screen sharing, zero remote apps; routine calls with family and caterer.",
-            "shared_chat_complaint": "Customer uploaded caterer quotation PDF and wedding invite; no scam coaching found.",
-            "expenditure_shifts": "Higher spend this week aligns cleanly with family wedding bookings and recent annual bonus.",
+            "life_event_context": "[In-App Prompt]: User typed 'Sister wedding catering advance'. [Core Bank]: Annual salary bonus INR 1,80,000 credited 3 days ago.",
+            "upi_remark_and_reason": "UPI remark: 'Shree Ganesh Caterers booking'. User stated sister's wedding advance in-app before PIN.",
+            "qr_payee_mismatch": "QR label 'Shree Ganesh Caterers' resolves to GST-registered merchant VPA active for 4 years.",
+            "call_registry": "No active call during checkout, zero screen-sharing, zero remote-access app; earlier calls only with saved contacts.",
+            "shared_chat_complaint": "No customer complaint or scam threat shared.",
+            "expenditure_shifts": "Spend is 4.5x higher than grocery average, aligned with INR 1,80,000 bonus credited in core account 3 days prior.",
         },
     },
     "2 AM Emergency Hospital Admission Deposit (False-Positive Trap -> Jev RELEASE)": {
         "amount": 24000.0, "ttype": "P2M", "merchant": "Healthcare", "device": "Android", "network": "4G",
         "hour": 2, "bank": "Axis", "recv_bank": "ICICI", "state": "Delhi", "sender_id": "U000231",
         "ongoing_call": False, "screen_sharing_active": False, "remote_access_app_new": False,
-        "upi_remark": "Hospital emergency admission deposit",
+        "upi_remark": "Apollo Hospital admission deposit",
         "intel_override": {
-            "life_event_context": "Customer answered 'Why are you paying?': emergency family hospital stay at Apollo Hospital; receipt matched.",
-            "upi_remark_and_reason": "UPI remark: 'Hospital emergency admission deposit'. Confirmed emergency medical payment.",
-            "qr_payee_mismatch": "Hospital billing QR matches verified Apollo Hospital merchant handle cleanly.",
-            "call_registry": "No pressure or remote app; calls only with family members and the hospital desk.",
-            "shared_chat_complaint": "Customer uploaded hospital admission slip; zero scam chat or complaint.",
-            "expenditure_shifts": "Sudden 2 AM payment matches the verified emergency hospital admission deposit.",
+            "life_event_context": "[In-App Prompt]: User typed 'Emergency family hospital admission'. [Core Bank]: Existing medical/pharmacy merchant history in city.",
+            "upi_remark_and_reason": "UPI remark: 'Apollo Hospital admission deposit'. Stated emergency hospital admission before PIN.",
+            "qr_payee_mismatch": "Billing QR resolves to verified Apollo Hospital registered merchant handle.",
+            "call_registry": "No ongoing call, zero screen-sharing, zero remote-access app; calls recorded with family and hospital number.",
+            "shared_chat_complaint": "No customer complaint or coercion chat reported.",
+            "expenditure_shifts": "Sudden 2 AM healthcare spend matches hospital admission deposit outside daily grocery baseline.",
         },
     },
     "High-Value Transfer > INR 1L (Hard Policy BLOCK -> L4 + SAR Draft)": {
@@ -193,31 +193,39 @@ _SIM_PRESETS = {
 }
 
 _LIFE_EVENT_PRESETS = {
-    "Use Saved Customer Story": None,
-    "Family Wedding (Verified Reason + Caterer QR Match)": {
-        "life_event_context": "Customer answered 'Why are you paying?': sister's wedding next week; annual bonus credited; catering invoice matched.",
-        "upi_remark_and_reason": "UPI remark: 'Sister wedding catering advance'. Customer confirmed registered family caterer booking.",
-        "qr_payee_mismatch": "QR poster ('Shree Ganesh Caterers') matches verified business GST VPA cleanly.",
-        "call_registry": "No pressure call, zero screen sharing, zero remote apps; routine calls with family and caterer.",
-        "shared_chat_complaint": "Customer uploaded caterer quotation PDF and wedding invite; no scam coaching found.",
-        "expenditure_shifts": "4.5x higher spending this week matches the family wedding bookings and recent bonus.",
+    "AGAINST FRAUD — Genuine Wedding Caterer (Real-Time Ledger Match)": {
+        "life_event_context": "[In-App Prompt]: User typed 'Sister wedding catering advance'. [Core Bank]: Annual salary bonus INR 1,80,000 credited 3 days ago.",
+        "upi_remark_and_reason": "UPI remark: 'Shree Ganesh Caterers booking'. User stated sister's wedding advance in-app before PIN.",
+        "qr_payee_mismatch": "QR label 'Shree Ganesh Caterers' resolves to GST-registered merchant VPA active for 4 years.",
+        "call_registry": "No active call during checkout, zero screen-sharing, zero remote-access app; earlier calls only with saved contacts.",
+        "shared_chat_complaint": "No customer complaint or scam threat shared.",
+        "expenditure_shifts": "Spend is 4.5x higher than grocery average, aligned with INR 1,80,000 bonus credited in core account 3 days prior.",
     },
-    "Medical Emergency (Verified Hospital Bill)": {
-        "life_event_context": "Customer answered 'Why are you paying?': emergency family hospital stay at Apollo Hospital; receipt matched.",
-        "upi_remark_and_reason": "UPI remark: 'Hospital admission deposit'. Confirmed emergency medical payment.",
-        "qr_payee_mismatch": "Hospital billing QR matches verified Apollo Hospital merchant handle cleanly.",
-        "call_registry": "No pressure or remote app; calls only with family members and the hospital desk.",
-        "shared_chat_complaint": "Customer uploaded hospital admission slip; zero scam chat or complaint.",
-        "expenditure_shifts": "Sudden big payment matches the verified emergency hospital deposit.",
+    "FOR FRAUD — Adversarial Contradiction (User Typed Wedding, Telemetry Exposes Scam)": {
+        "life_event_context": "[In-App Prompt]: User typed 'Sister wedding catering advance'. [Core Bank]: No recent bonus/salary credit; payee handle created 4 days ago.",
+        "upi_remark_and_reason": "UPI remark: 'Catering advance'. User typed 'wedding', but amount is first-time transfer to a new personal handle.",
+        "qr_payee_mismatch": "QR label reads 'Shree Ganesh Caterers', while underlying UPI handle is personal VPA ramesh.pay99@okaxis (not a GST merchant).",
+        "call_registry": "Ongoing 14-min call from +91 9822011445 during checkout; screen-sharing flag active; SMS 3m prior: 'Urgent verification OTP 419820'.",
+        "shared_chat_complaint": "User shared WhatsApp chat threatening slot cancellation unless paid immediately to this personal VPA.",
+        "expenditure_shifts": "Spend jumped 6.5x vs grocery baseline toward an unfamiliar personal VPA with zero prior relationship.",
     },
-    "Coached Scam Call + Fake QR + Customs Remark": {
-        "life_event_context": "",
+    "AGAINST FRAUD — 2 AM Emergency Hospital Deposit (Verified Merchant)": {
+        "life_event_context": "[In-App Prompt]: User typed 'Emergency family hospital admission'. [Core Bank]: Existing medical/pharmacy merchant history in city.",
+        "upi_remark_and_reason": "UPI remark: 'Apollo Hospital admission deposit'. Stated emergency hospital admission before PIN.",
+        "qr_payee_mismatch": "Billing QR resolves to verified Apollo Hospital registered merchant handle.",
+        "call_registry": "No ongoing call, zero screen-sharing, zero remote-access app; calls recorded with family and hospital number.",
+        "shared_chat_complaint": "No customer complaint or coercion chat reported.",
+        "expenditure_shifts": "Sudden 2 AM healthcare spend matches hospital admission deposit outside daily grocery baseline.",
+    },
+    "FOR FRAUD — Coached Customs Call + Fake QR + Screen Share": {
+        "life_event_context": "[In-App Prompt]: User typed 'Customs parcel clearance fee'. [Core Bank]: No international courier history.",
         **intel_gen.NEXUS_PRESETS["Coached Scam Call + Fake QR + Customs Remark"],
     },
-    "ATO Remote App + KYC SMS + Spend Spike": {
-        "life_event_context": "",
+    "FOR FRAUD — Bank KYC SMS + AnyDesk Remote App": {
+        "life_event_context": "[In-App Prompt]: Timed out during unrecognized Web login. [Core Bank]: First Web transfer after Android-only history.",
         **intel_gen.NEXUS_PRESETS["ATO Remote App + KYC SMS + Spend Spike"],
     },
+    "Use Saved Customer Story (On File)": None,
 }
 
 
@@ -563,13 +571,19 @@ st.subheader("Outside Clues & Customer Story (Checked by Jev)")
 case_intel = intel_store.get_intel(score.features.entity_key, fallback_baseline=False)
 base_intel = case_intel or intel_store.get_intel(score.features.entity_key, fallback_baseline=True)
 
-uc_head1, uc_head2 = st.columns([2, 1])
+uc_head1, uc_head2 = st.columns([1.8, 1.4])
 with uc_head1:
-    st.caption("See the 5 outside clues on file, or add a real-life story (like a Wedding or Hospital Bill) to see if Jev changes its mind.")
+    st.caption("Edit the clues or load **FOR FRAUD** vs **AGAINST FRAUD** demo texts below, tweak anything live, and re-run Jev.")
 with uc_head2:
-    edit_intel_mode = st.toggle("Add / Change Customer Story", value=False, key=f"edit_toggle:{case_id}")
+    clue_mode = st.radio(
+        "Demo Clue Mode",
+        ["Edit: FOR FRAUD", "Edit: AGAINST FRAUD", "View Saved"],
+        index=0,
+        horizontal=True,
+        key=f"clue_mode:{case_id}",
+    )
 
-if not edit_intel_mode:
+if clue_mode == "View Saved":
     # Clean, consent-first 5-card story view (flagged payments only)
     r1c1, r1c2, r1c3 = st.columns(3)
     with r1c1:
@@ -597,20 +611,31 @@ if not edit_intel_mode:
             st.caption(base_intel["expenditure_shifts"])
 
     if base_intel.get("life_event_context"):
-        st.info(f"**Customer's Verified Story ('Why are you paying?'):** {base_intel['life_event_context']}")
+        st.info(f"**Customer Reason / Bank Context:** {base_intel['life_event_context']}")
 
     edited_payload = None
 else:
     if score.decision == "BLOCK":
-        st.info("Tip: Hard `BLOCK` payments can't be auto-approved by AI (L4\\* safety lock). Pick a `REVIEW` case to watch Jev flip to `RELEASE`.")
-    le_choice = st.selectbox("Pick a sample story (or write your own)", list(_LIFE_EVENT_PRESETS.keys()), key=f"le_sel:{case_id}")
+        st.info("Tip: Hard `BLOCK` payments can't be auto-approved by AI (L4\\* safety lock). Pick a `REVIEW` case to watch Jev flip between `CONFIRM_BLOCK` and `RELEASE`.")
+    default_preset_key = (
+        "FOR FRAUD — Adversarial Contradiction (User Typed Wedding, Telemetry Exposes Scam)"
+        if clue_mode == "Edit: FOR FRAUD"
+        else "AGAINST FRAUD — Genuine Wedding Caterer (Real-Time Ledger Match)"
+    )
+    preset_keys = list(_LIFE_EVENT_PRESETS.keys())
+    le_choice = st.selectbox(
+        "Auto-populated demo story (FOR vs AGAINST fraud — edit any box before submitting)",
+        preset_keys,
+        index=preset_keys.index(default_preset_key),
+        key=f"le_sel:{clue_mode}:{case_id}",
+    )
     src_d = _LIFE_EVENT_PRESETS[le_choice] if _LIFE_EVENT_PRESETS[le_choice] is not None else base_intel
 
     le_ctx = st.text_area(
-        "Why are you paying? / Verified Customer Reason (asked only on risky payments)",
+        "Why are you paying? + Core Bank Check (real-time prompt & ledger context)",
         value=src_d.get("life_event_context", ""),
         height=68,
-        placeholder="e.g. Customer confirmed sister's wedding next week; annual bonus credited; catering invoice matched.",
+        placeholder="e.g. [In-App Prompt]: Paying caterer. [Core Bank]: Salary bonus credited 3 days ago.",
         key=f"le_ctx:{le_choice}:{case_id}",
     )
     ec1, ec2 = st.columns(2)
