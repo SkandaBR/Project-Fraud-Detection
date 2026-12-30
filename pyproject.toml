@@ -22,6 +22,7 @@ dependencies = [
     "typesafe-sdk>=0.7.6 ; python_full_version >= '3.11'",
     "presidio-analyzer>=2.2.362",
     "spacy>=3.8.21",
+    "en-core-web-sm",
 ]
 
 [project.optional-dependencies]
@@ -32,6 +33,9 @@ jev = []
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

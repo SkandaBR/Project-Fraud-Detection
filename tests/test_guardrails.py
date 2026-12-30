@@ -95,6 +95,18 @@ def test_l4_presidio_ner_masks_person_without_greeting_overfit():
     assert guardrails.mask_pii("Customer confirmed TXN9000000037 via SBI") == "Customer confirmed TXN9000000037 via SBI"
 
 
+def test_l4_does_not_download_spacy_model_at_runtime(monkeypatch):
+    import spacy
+
+    guardrails._presidio_analyzer.cache_clear()
+    monkeypatch.setattr(spacy.util, "is_package", lambda name: False)
+    try:
+        assert guardrails._presidio_analyzer() is None
+        assert "[OTP]" in guardrails.mask_pii("OTP is 482910")
+    finally:
+        guardrails._presidio_analyzer.cache_clear()
+
+
 def test_l4_does_not_mask_transaction_ids():
     assert guardrails.mask_pii("TXN9000000037 and TXN0000069106") == "TXN9000000037 and TXN0000069106"
 

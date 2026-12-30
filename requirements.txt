@@ -71,7 +71,7 @@ langchain-google-genai==4.4.3
 streamlit==1.65.0
 presidio-analyzer==2.2.362
 spacy==3.8.21
-en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
 azure-functions==1.26.0
 
 # --- Tests --------------------------------------------------------------------

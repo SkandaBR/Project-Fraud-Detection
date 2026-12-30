@@ -124,10 +124,18 @@ _NER_SAFE_TERMS = {
 
 @lru_cache(maxsize=1)
 def _presidio_analyzer():
-    """Lazy-cached Presidio + spaCy (`en_core_web_sm`) PERSON recognizer (graceful None fallback)."""
+    """Lazy-cached Presidio + spaCy (`en_core_web_sm`) PERSON recognizer (graceful None fallback).
+
+    Never triggers runtime `spacy download`, which fails with PermissionError on read-only cloud venvs.
+    """
     try:
+        import spacy
         from presidio_analyzer import AnalyzerEngine
         from presidio_analyzer.nlp_engine import NerModelConfiguration, SpacyNlpEngine
+
+        if not spacy.util.is_package("en_core_web_sm"):
+            log.info("spaCy model 'en_core_web_sm' not pre-installed; using regex PII masking only.")
+            return None
 
         logging.getLogger("presidio-analyzer").setLevel(logging.ERROR)
         ner_cfg = NerModelConfiguration(
