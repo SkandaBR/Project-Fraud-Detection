@@ -890,10 +890,11 @@ if raw:
                 ("Story / Remark", jn.get("payment_story_mismatch_prob", 0.0)),
                 ("QR vs Payee ID", jn.get("qr_payee_mismatch_prob", 0.0)),
                 ("Pressure / SMS", jn.get("call_sms_pressure_prob", 0.0)),
-                ("Shared Chat", jn.get("shared_chat_complaint_prob", 0.0)),
                 ("Spend Shift", jn.get("expenditure_shift_prob", 0.0)),
             ]
-            b_cols = st.columns(5)
+            if False:  # Suppressed "Shared Chat" UI bar as dead code (not near real time)
+                bars.insert(3, ("Shared Chat", jn.get("shared_chat_complaint_prob", 0.0)))
+            b_cols = st.columns(len(bars))
             for col, (lbl, p) in zip(b_cols, bars):
                 col.caption(f"**{lbl}:** {p:.0%}")
                 col.progress(min(max(float(p), 0.0), 1.0))
