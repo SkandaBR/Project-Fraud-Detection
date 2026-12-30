@@ -8,14 +8,18 @@ L5 human approval    -> case_store.approve_sar()    (only a human can file a SAR
 """
 from __future__ import annotations
 
+import logging
 import re
 import threading
 import time
 from collections import defaultdict, deque
+from functools import lru_cache
 from typing import Any, Deque, Dict, List, Optional, Tuple
 
 from contracts.schemas import InvestigationReport, ScoreResponse
 from src.common import config
+
+log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------- L1 ------- #
 _INJECTION_PATTERNS = [
@@ -108,14 +112,79 @@ _PII_PATTERNS: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b"), "[PAN]"),
     (re.compile(r"\b(?:otp|one[- ]time[- ]password|passcode|verification[- ]code)\b(?:\s*(?:is|was|:|#|-|code))*\s*\d(?:[\s,]?\d){3,7}\b", re.I), "[OTP]"),
     (re.compile(r"\b\d(?:[\s,]?\d){3,7}\b(?=\s*(?:is your|is the)?\s*(?:otp|one[- ]time[- ]password|verification code)\b)", re.I), "[OTP]"),
-    (re.compile(r"(\b(?i:hello|hi|hey|dear)\s+)(?!(?i:sir|madam|ma'am|mam|customer|user|there|team|all|everyone|friend)\b)[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?\b"), r"\1[NAME]"),
 ]
+
+_NER_SAFE_TERMS = {
+    "upi", "otp", "vpa", "sar", "str", "sop", "kyc", "aml", "p2p", "p2m", "jev", "noul",
+    "shap", "lightgbm", "hdfc", "sbi", "icici", "axis", "pnb", "kotak", "indusind", "inr",
+    "block", "review", "release", "approve", "escalate", "apollo", "web", "android", "ios",
+    "vpa", "email", "phone", "pan", "name", "account/card", "system one", "typesafe",
+}
+
+
+@lru_cache(maxsize=1)
+def _presidio_analyzer():
+    """Lazy-cached Presidio + spaCy (`en_core_web_sm`) PERSON recognizer (graceful None fallback)."""
+    try:
+        from presidio_analyzer import AnalyzerEngine
+        from presidio_analyzer.nlp_engine import NerModelConfiguration, SpacyNlpEngine
+
+        logging.getLogger("presidio-analyzer").setLevel(logging.ERROR)
+        ner_cfg = NerModelConfiguration(
+            labels_to_ignore=[
+                "CARDINAL", "ORDINAL", "DATE", "TIME", "PERCENT", "MONEY",
+                "QUANTITY", "NORP", "FAC", "WORK_OF_ART", "LAW", "LANGUAGE", "EVENT", "PRODUCT",
+            ]
+        )
+        engine = SpacyNlpEngine(
+            models=[{"lang_code": "en", "model_name": "en_core_web_sm"}],
+            ner_model_configuration=ner_cfg,
+        )
+        return AnalyzerEngine(nlp_engine=engine, supported_languages=["en"])
+    except Exception as exc:  # noqa: BLE001 - optional NER degradation
+        log.warning("Presidio/spaCy NER unavailable (%s); using regex PII masking only.", type(exc).__name__)
+        return None
+
+
+def _mask_person_ner(text: str) -> str:
+    if not text or len(text) < 3:
+        return text
+    # Skip structured code/rule/chunk/enum tokens (no whitespace + technical markers or all-caps)
+    if " " not in text and ("_" in text or "#" in text or text.isupper() or text.startswith("TXN")):
+        return text
+    analyzer = _presidio_analyzer()
+    if analyzer is None:
+        return text
+    try:
+        hits = analyzer.analyze(text=text, language="en", entities=["PERSON"], score_threshold=0.6)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Presidio NER analyze failed: %s", type(exc).__name__)
+        return text
+    if not hits:
+        return text
+    out = text
+    for h in sorted(hits, key=lambda r: r.start, reverse=True):
+        span = out[h.start:h.end]
+        low = span.strip().lower()
+        if (
+            not low
+            or "[" in span
+            or "]" in span
+            or "_" in span
+            or "#" in span
+            or span.isupper()
+            or any(ch.isdigit() for ch in span)
+            or low in _NER_SAFE_TERMS
+        ):
+            continue
+        out = out[:h.start] + "[NAME]" + out[h.end:]
+    return out
 
 
 def mask_pii(text: str) -> str:
     for pattern, repl in _PII_PATTERNS:
         text = pattern.sub(repl, text)
-    return text
+    return _mask_person_ner(text)
 
 
 def mask_obj(obj: Any) -> Any:

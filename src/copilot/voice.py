@@ -93,7 +93,8 @@ def transcribe_audio(
                             "type": "text",
                             "text": (
                                 "Transcribe this customer/caller phone conversation (CDR audio) verbatim in plain English text "
-                                "for UPI fraud screening. Return only the transcript."
+                                "for UPI fraud screening. Replace any spoken human personal names (first/full names) with [NAME], "
+                                "while keeping bank, merchant, or institution names intact. Return only the transcript."
                             ),
                         },
                         {"type": "input_audio", "input_audio": {"data": audio_b64, "format": fmt}},

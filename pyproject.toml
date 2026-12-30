@@ -20,6 +20,8 @@ dependencies = [
     "mcp>=2.3.0",
     "google-genai>=2.33.0",
     "typesafe-sdk>=0.7.6 ; python_full_version >= '3.11'",
+    "presidio-analyzer>=2.2.362",
+    "spacy>=3.8.21",
 ]
 
 [project.optional-dependencies]
