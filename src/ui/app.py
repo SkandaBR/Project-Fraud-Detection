@@ -685,6 +685,9 @@ else:
         le_rmk = st.text_area("1. UPI Remark & Payment Reason", value=src_d.get("upi_remark_and_reason", ""), height=box_h, key=f"le_rmk:{le_choice}:{case_id}")
         le_qr = st.text_area("2. QR Poster vs. Payee ID", value=src_d.get("qr_payee_mismatch", ""), height=box_h, key=f"le_qr:{le_choice}:{case_id}")
     with ec2:
+        pending_cdr = st.session_state.pop(f"cdr_box3_pending:{case_id}", None)
+        if pending_cdr is not None:
+            st.session_state[f"le_cdr:{le_choice}:{case_id}"] = pending_cdr
         le_cdr = st.text_area("3. Live Pressure, SMS & Calls", value=src_d.get("call_registry", ""), height=box_h, key=f"le_cdr:{le_choice}:{case_id}")
         le_spd = st.text_area("4. Sudden Spending Changes", value=src_d.get("expenditure_shifts", ""), height=box_h, key=f"le_spd:{le_choice}:{case_id}")
 
@@ -739,7 +742,7 @@ with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpr
                 base_d["call_registry"] = formatted
                 intel_store.upsert_intel(score.features.entity_key, base_d)
                 if edited_payload is not None:
-                    st.session_state[f"le_cdr:{le_choice}:{case_id}"] = formatted
+                    st.session_state[f"cdr_box3_pending:{case_id}"] = formatted
                 st.session_state[f"cdr_last:{case_id}"] = {
                     "file": cdr_name,
                     "masked": tr_res.masked_text,
