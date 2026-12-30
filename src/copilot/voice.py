@@ -35,6 +35,7 @@ _AUDIO_EXT_MAP = {
 class VoiceTranscript:
     raw_text: str
     masked_text: str
+    executive_summary: str
     model: str
     audio_format: str
     guardrail_flags: List[str]
@@ -71,6 +72,39 @@ def clean_transcript(text: str) -> str:
     return cleaned
 
 
+def _fallback_executive_summary(masked_text: str) -> str:
+    """Deterministic executive-intent fallback if the audio model returns plain text instead of JSON."""
+    low = (masked_text or "").lower()
+    has_otp = "otp" in low or "[otp]" in low or "verification code" in low or "pin" in low
+    has_acct = "account" in low or "[account/card]" in low
+    has_urgent = any(w in low for w in ("urgent", "immediately", "right now", "cutoff", "block", "suspend", "seize", "police"))
+    has_remote = any(w in low for w in ("anydesk", "teamviewer", "screen share", "screen-share", "remote"))
+    if has_otp and (has_urgent or has_acct):
+        return "Showing unnecessary sense of urgency to extract OTP and account credentials for unauthorized account access."
+    if has_remote and has_urgent:
+        return "Pressuring customer toward live remote-access or screen sharing during checkout, indicating coached account takeover."
+    if has_urgent and any(w in low for w in ("kyc", "customs", "parcel", "refund", "electricity", "pay", "transfer", "qr")):
+        return "Applying artificial urgency and threat pretexts to coerce an immediate UPI transfer."
+    return "Call audio reviewed for behavioral fraud signals; no explicit OTP coercion or emergency pretext detected."
+
+
+def _parse_audio_response(raw_content: str) -> tuple[str, str]:
+    """Extract (transcript, executive_interpretation) from JSON or plain-text model output."""
+    txt = (raw_content or "").strip()
+    if txt.startswith("```"):
+        txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.I | re.DOTALL).strip()
+    if txt.startswith("{"):
+        try:
+            data = json.loads(txt)
+            tr = str(data.get("transcript") or data.get("raw_transcript") or "").strip()
+            ex = str(data.get("executive_interpretation") or data.get("executive_summary") or "").strip()
+            if tr:
+                return tr, ex
+        except json.JSONDecodeError:
+            pass
+    return raw_content.strip(), ""
+
+
 def transcribe_audio(
     audio_bytes: bytes,
     filename_or_fmt: str = "wav",
@@ -79,7 +113,7 @@ def transcribe_audio(
     model: Optional[str] = None,
     timeout: float = 45.0,
 ) -> Optional[VoiceTranscript]:
-    """Transcribe CDR / call audio via OpenRouter `input_audio`, masking PII/OTPs & scanning L1."""
+    """Transcribe CDR / call audio via OpenRouter `input_audio`, returning clean analyst transcript + executive interpretation."""
     key = api_key or _openrouter_key()
     if not key or not audio_bytes:
         return None
@@ -107,11 +141,15 @@ def transcribe_audio(
                         {
                             "type": "text",
                             "text": (
-                                "Transcribe this customer/caller phone conversation (CDR audio) cleanly in formal plain English "
-                                "for UPI fraud screening. Omit spoken fillers and disfluencies (such as uh, um, er, erm, ah, hmm) "
-                                "and repeated stutter words while preserving exact factual meaning, numbers, and timestamps. "
-                                "Replace any spoken human personal names (first/full names) with [NAME], while keeping bank, "
-                                "merchant, or institution names intact. Return only the clean transcript."
+                                "Analyze this customer/caller phone conversation (CDR audio) for BFSI UPI fraud review. "
+                                "Return STRICT JSON with exactly two string keys:\n"
+                                '1. "transcript": fluent clean verbatim transcript in plain English; omit spoken fillers '
+                                "(uh, um, er, erm, ah, hmm) and repeated stutters while preserving factual phrasing and numbers; "
+                                "replace spoken personal human names with [NAME], keeping bank or merchant names intact.\n"
+                                '2. "executive_interpretation": one concise formal executive-summary sentence describing the '
+                                "caller's behavioral intent and fraud risk (e.g., 'Showing unnecessary sense of urgency to extract "
+                                "OTP and account details for unauthorized account access.' or 'Routine merchant booking confirmation "
+                                "with no coercion or credential request.')."
                             ),
                         },
                         {"type": "input_audio", "input_audio": {"data": audio_b64, "format": fmt}},
@@ -128,14 +166,17 @@ def transcribe_audio(
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
-            raw = str((body.get("choices") or [{}])[0].get("message", {}).get("content", "")).strip()
-            if not raw:
+            content = str((body.get("choices") or [{}])[0].get("message", {}).get("content", "")).strip()
+            if not content:
                 continue
-            masked = mask_pii(clean_transcript(raw))
+            raw_tr, raw_exec = _parse_audio_response(content)
+            masked = mask_pii(clean_transcript(raw_tr))
+            exec_clean = mask_pii(clean_transcript(raw_exec)) if raw_exec else _fallback_executive_summary(masked)
             flags = detect_injection(masked)
             return VoiceTranscript(
-                raw_text=raw,
+                raw_text=raw_tr,
                 masked_text=masked,
+                executive_summary=exec_clean,
                 model=str(body.get("model") or mid),
                 audio_format=fmt,
                 guardrail_flags=flags,

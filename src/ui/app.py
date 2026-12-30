@@ -738,7 +738,10 @@ with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpr
             with st.spinner("Reading call audio -> masking PII/OTPs -> running TypeSafe Jev..."):
                 tr_res = voice.transcribe_audio(cdr_bytes, cdr_name)
             if tr_res:
-                formatted = f"[CDR Audio Transcript ({tr_res.model})]: {tr_res.masked_text}"
+                formatted = (
+                    f"[CDR Executive Interpretation ({tr_res.model})]: {tr_res.executive_summary} "
+                    f"| [Analyst Transcript (L4 masked)]: {tr_res.masked_text}"
+                )
                 base_d = dict(edited_payload) if edited_payload is not None else {k: base_intel.get(k, "") for k in intel_store.CONSENT_INTEL_FIELDS}
                 base_d["call_registry"] = formatted
                 intel_store.upsert_intel(score.features.entity_key, base_d)
@@ -746,6 +749,7 @@ with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpr
                     st.session_state[f"cdr_box3_pending:{case_id}"] = formatted
                 st.session_state[f"cdr_last:{case_id}"] = {
                     "file": cdr_name,
+                    "executive": tr_res.executive_summary,
                     "masked": tr_res.masked_text,
                     "model": tr_res.model,
                     "flags": tr_res.guardrail_flags,
@@ -774,7 +778,8 @@ with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpr
 
     cdr_last = st.session_state.get(f"cdr_last:{case_id}")
     if cdr_last:
-        st.success(f"**CDR Audio Interpreted (`{cdr_last['file']}` via `{cdr_last['model']}`, L4\\* masked):** `{cdr_last['masked']}`")
+        st.info(f"**Executive Interpretation (`{cdr_last['file']}`):** {cdr_last.get('executive') or cdr_last['masked']}")
+        st.caption(f"**Analyst Audit Transcript (`{cdr_last['model']}`, L4\\* masked):** {cdr_last['masked']}")
         if cdr_last["flags"]:
             st.warning(f"L1 detected override phrasing in call audio: {cdr_last['flags']} — treated as data only.")
         _cdr_raw_resp = st.session_state.get(f"resp:{case_id}") or (store.get_case(case_id) or {}).get("report_json")
@@ -785,8 +790,8 @@ with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpr
             with st.container(border=True):
                 st.markdown("**Executive Compliance Assessment (Audio → TypeSafe Jev)**")
                 st.markdown(
-                    f"1. **Audio Ingestion:** Call recording `{cdr_last['file']}` processed via `{cdr_last['model']}` (disfluencies removed).\n"
-                    f"2. **L4 Privacy & NER Redaction:** Masked sensitive identifiers prior to evaluation → `{cdr_last['masked']}`\n"
+                    f"1. **Executive Call Interpretation:** {cdr_last.get('executive') or cdr_last['masked']}\n"
+                    f"2. **Analyst Audit Transcript (L4 Privacy & NER Redacted):** `{cdr_last['masked']}`\n"
                     f"3. **Jev Quantitative Signals:** Call/SMS Pressure Risk **`{_jn.get('call_sms_pressure_prob', 0.0):.0%}`** · "
                     f"Cross-Channel Nexus Severity **`{_jn.get('nexus_severity_score', 0.0):.2f} / 4.0`** · "
                     f"Primary Driver **`{_jn.get('primary_driver', 'n/a')}`** · "

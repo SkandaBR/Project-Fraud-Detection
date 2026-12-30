@@ -53,7 +53,35 @@ def test_cdr_audio_transcribe_masks_pii_and_flags_injection(monkeypatch):
     assert "scammer@okaxis" not in res.masked_text
     assert "[OTP]" in res.masked_text and "[PHONE]" in res.masked_text and "[VPA]" in res.masked_text
     assert res.guardrail_flags
+    assert "urgency" in res.executive_summary.lower() or "otp" in res.executive_summary.lower()
     assert seen["payload"]["messages"][0]["content"][1]["input_audio"]["format"] == "mp3"
+
+
+def test_cdr_audio_transcribe_json_executive_interpretation(monkeypatch):
+    def fake_urlopen(req, timeout=45):
+        return _FakeResp(
+            {
+                "model": "google/gemini-helium",
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "transcript": "Hello Skanda, share me the OTP for account number 12345678 on urgent basis.",
+                                    "executive_interpretation": "Showing unnecessary sense of urgency to extract OTP for unauthorized account access.",
+                                }
+                            )
+                        }
+                    }
+                ],
+            }
+        )
+
+    monkeypatch.setattr(voice.urllib.request, "urlopen", fake_urlopen)
+    res = voice.transcribe_audio(b"fake-ogg-bytes", "otp_urgency.ogg", api_key="or-test-key")
+    assert res is not None
+    assert "Skanda" not in res.masked_text and "12345678" not in res.masked_text
+    assert res.executive_summary.startswith("Showing unnecessary sense of urgency")
 
 
 def test_cdr_audio_transcribe_returns_none_on_http_error(monkeypatch):
