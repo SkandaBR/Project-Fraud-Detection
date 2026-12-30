@@ -1,4 +1,4 @@
-"""Unit tests for gTTS + OpenRouter audio transcription helper."""
+"""Unit tests for OpenRouter multimodal CDR audio transcription."""
 from __future__ import annotations
 
 import io
@@ -22,7 +22,7 @@ class _FakeResp:
         return False
 
 
-def test_voice_transcribe_masks_pii_and_flags_injection(monkeypatch):
+def test_cdr_audio_transcribe_masks_pii_and_flags_injection(monkeypatch):
     seen = {}
 
     def fake_urlopen(req, timeout=45):
@@ -44,7 +44,7 @@ def test_voice_transcribe_masks_pii_and_flags_injection(monkeypatch):
         )
 
     monkeypatch.setattr(voice.urllib.request, "urlopen", fake_urlopen)
-    res = voice.transcribe_audio(b"fake-mp3-bytes", "sample.mp3", api_key="or-test-key")
+    res = voice.transcribe_audio(b"fake-mp3-bytes", "cdr_call.mp3", api_key="or-test-key")
     assert res is not None
     assert res.audio_format == "mp3"
     assert res.model == "~google/gemini-helium-latest"
@@ -56,29 +56,9 @@ def test_voice_transcribe_masks_pii_and_flags_injection(monkeypatch):
     assert seen["payload"]["messages"][0]["content"][1]["input_audio"]["format"] == "mp3"
 
 
-def test_voice_transcribe_returns_none_on_http_error(monkeypatch):
+def test_cdr_audio_transcribe_returns_none_on_http_error(monkeypatch):
     def fake_urlopen(req, timeout=45):
         raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO(b"bad key"))
 
     monkeypatch.setattr(voice.urllib.request, "urlopen", fake_urlopen)
     assert voice.transcribe_audio(b"fake-wav", "clip.wav", api_key="or-secret-key") is None
-
-
-def test_voice_synthesize_masks_before_gtts(monkeypatch):
-    captured = {}
-
-    class _FakeGTTS:
-        def __init__(self, text, lang="en", tld="co.in"):
-            captured["text"] = text
-            captured["tld"] = tld
-
-        def write_to_fp(self, fp):
-            fp.write(b"ID3fake")
-
-    import gtts
-
-    monkeypatch.setattr(gtts, "gTTS", _FakeGTTS)
-    audio = voice.synthesize_speech("OTP is 123456 for 9876543210", mask_before_tts=True)
-    assert audio == b"ID3fake"
-    assert "123456" not in captured["text"] and "9876543210" not in captured["text"]
-    assert voice.synthesize_speech("   ") is None

@@ -701,122 +701,78 @@ else:
         "life_event_context": le_ctx,
     }
 
-# Optional Voice Clue Integration (gTTS Demo Synthesis + OpenRouter Audio Transcription)
-with st.expander("Voice Clues (Mic / Upload via OpenRouter STT + gTTS Demo Clips)", expanded=False):
+# Multimodal CDR / Phone-Call Audio Upload -> Jev Text Interpretation (zero gTTS, zero live mic capture)
+with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpretation)", expanded=False):
     st.caption(
-        f"gTTS Playback: `{'on' if voice.gtts_available() else 'off'}` · "
-        f"OpenRouter Speech-to-Text: `{'on' if voice.voice_stt_available() else 'off (add OPENROUTER_API_KEY)'}` · "
-        "Every transcript is scrubbed by L4\\* (`[OTP]`, `[PHONE]`, `[VPA]`) before saving."
+        f"Multimodal Audio → Text (OpenRouter): `{'on' if voice.voice_stt_available() else 'off (add OPENROUTER_API_KEY)'}` · "
+        "Converts uploaded phone-call audio to `[OTP]`/`[PHONE]`/`[VPA]`-masked text, injects into **3. Live Pressure, SMS & Calls**, and runs **Jev**."
     )
-    _VOICE_TARGETS = {
-        "3. Live Pressure, SMS & Calls": ("call_registry", "le_cdr"),
-        "1. UPI Remark & Payment Reason": ("upi_remark_and_reason", "le_rmk"),
-    }
-    if False:  # Suppressed "4. Shared Chat / Complaint Upload" target as dead code (not near real time)
-        _VOICE_TARGETS["4. Shared Chat / Complaint Upload"] = ("shared_chat_complaint", "le_chat")
-    target_label = st.selectbox("Inject transcribed voice note into clue box", list(_VOICE_TARGETS.keys()), key=f"v_tgt:{case_id}")
-    tgt_field, tgt_wprefix = _VOICE_TARGETS[target_label]
-
-    def _apply_voice_transcript(tr: voice.VoiceTranscript) -> None:
-        formatted = f"[Voice Note Transcript ({tr.model})]: {tr.masked_text}"
-        base_d = dict(edited_payload) if edited_payload is not None else {k: base_intel.get(k, "") for k in intel_store.CONSENT_INTEL_FIELDS}
-        base_d[tgt_field] = formatted
-        intel_store.upsert_intel(score.features.entity_key, base_d)
-        if edited_payload is not None:
-            st.session_state[f"{tgt_wprefix}:{le_choice}:{case_id}"] = formatted
-        st.session_state[f"v_last:{case_id}"] = {
-            "masked": tr.masked_text,
-            "model": tr.model,
-            "flags": tr.guardrail_flags,
-            "field": target_label,
-        }
-        st.rerun()
-
-    vc1, vc2 = st.columns(2)
-    with vc1:
-        st.markdown("**Real Voice Input (Mic or Audio File → OpenRouter STT)**")
-        mic_ver = st.session_state.get(f"v_mic_ver:{case_id}", 0)
-        enable_mic = st.toggle(
-            "Enable Mic Recorder (off by default so it never clashes with Zoom/Teams)",
-            value=False,
-            key=f"v_mic_on:{case_id}",
+    cdr_ver = st.session_state.get(f"cdr_ver:{case_id}", 0)
+    up_cdr = st.file_uploader(
+        "Upload CDR / phone-call recording (.mp3, .wav, .m4a, .ogg, .webm, .flac)",
+        type=["mp3", "wav", "m4a", "ogg", "webm", "flac"],
+        key=f"cdr_up:{case_id}:{cdr_ver}",
+    )
+    if up_cdr is not None:
+        st.session_state[f"cdr_rec:{case_id}"] = (
+            up_cdr.getvalue(),
+            getattr(up_cdr, "name", "wav") or "wav",
         )
-        if enable_mic:
-            mic_audio = st.audio_input(
-                "Record customer or analyst voice note",
-                key=f"v_mic:{case_id}:{mic_ver}",
-            )
-            if mic_audio is not None:
-                st.session_state[f"v_rec:{case_id}"] = (
-                    mic_audio.getvalue(),
-                    getattr(mic_audio, "name", "wav") or "wav",
-                )
-        up_audio = st.file_uploader(
-            "...or upload audio (.mp3, .wav, .m4a, .ogg)",
-            type=["mp3", "wav", "m4a", "ogg", "webm"],
-            key=f"v_up:{case_id}:{mic_ver}",
-        )
-        if up_audio is not None:
-            st.session_state[f"v_rec:{case_id}"] = (
-                up_audio.getvalue(),
-                getattr(up_audio, "name", "wav") or "wav",
-            )
-        saved_rec = st.session_state.get(f"v_rec:{case_id}")
-        if saved_rec:
-            rec_bytes, rec_name = saved_rec
-            st.audio(rec_bytes, format=f"audio/{voice._audio_format(rec_name)}")
-            b_stt, b_clr = st.columns(2)
-            if b_stt.button(
-                "Transcribe & Apply Voice Note",
-                key=f"v_stt_btn:{case_id}",
-                disabled=not voice.voice_stt_available(),
-            ):
-                with st.spinner("Transcribing audio via OpenRouter & scrubbing OTPs/PII..."):
-                    tr_res = voice.transcribe_audio(rec_bytes, rec_name)
-                if tr_res:
-                    _apply_voice_transcript(tr_res)
-                else:
-                    st.error("OpenRouter audio transcription failed. Check OPENROUTER_API_KEY and network connectivity.")
-            if b_clr.button("Remove Voice & Record New", key=f"v_clr_btn:{case_id}"):
-                st.session_state.pop(f"v_rec:{case_id}", None)
-                st.session_state[f"v_mic_ver:{case_id}"] = mic_ver + 1
+
+    saved_cdr = st.session_state.get(f"cdr_rec:{case_id}")
+    if saved_cdr:
+        cdr_bytes, cdr_name = saved_cdr
+        st.caption(f"Loaded call recording: `{cdr_name}` (`{len(cdr_bytes):,}` bytes)")
+        st.audio(cdr_bytes, format=f"audio/{voice.audio_format(cdr_name)}")
+        b_run, b_rm = st.columns(2)
+        if b_run.button(
+            "Interpret CDR Audio with Jev",
+            key=f"cdr_run_btn:{case_id}",
+            type="primary",
+            disabled=not voice.voice_stt_available(),
+        ):
+            with st.spinner("Reading call audio -> masking PII/OTPs -> running TypeSafe Jev..."):
+                tr_res = voice.transcribe_audio(cdr_bytes, cdr_name)
+            if tr_res:
+                formatted = f"[CDR Audio Transcript ({tr_res.model})]: {tr_res.masked_text}"
+                base_d = dict(edited_payload) if edited_payload is not None else {k: base_intel.get(k, "") for k in intel_store.CONSENT_INTEL_FIELDS}
+                base_d["call_registry"] = formatted
+                intel_store.upsert_intel(score.features.entity_key, base_d)
+                if edited_payload is not None:
+                    st.session_state[f"le_cdr:{le_choice}:{case_id}"] = formatted
+                st.session_state[f"cdr_last:{case_id}"] = {
+                    "file": cdr_name,
+                    "masked": tr_res.masked_text,
+                    "model": tr_res.model,
+                    "flags": tr_res.guardrail_flags,
+                }
+                prev_raw = st.session_state.get(f"resp:{case_id}") or (store.get_case(case_id) or {}).get("report_json")
+                if prev_raw:
+                    st.session_state[f"prev_resp:{case_id}"] = prev_raw
+                try:
+                    st.session_state[f"resp:{case_id}"] = investigate(
+                        InvestigateRequest(
+                            transaction_id=score.transaction_id,
+                            analyst_id=analyst_id,
+                            analyst_question="Interpret the uploaded CDR call audio transcript alongside the payment context.",
+                        )
+                    ).model_dump_json()
+                except RateLimitExceeded as exc:
+                    st.error(str(exc))
                 st.rerun()
-
-    with vc2:
-        st.markdown("**Synthetic Voice Demo Clip (`gTTS` Text → MP3)**")
-        _VOICE_SCRIPTS = {
-            "Coached Scam Call (FOR FRAUD)": (
-                "Urgent call from courier customs desk: pay rupees 24,000 on this catering QR now to avoid parcel seizure. "
-                "Do not hang up or tell bank staff; your OTP is 419820."
-            ),
-            "Genuine Wedding Caterer Call (AGAINST FRAUD)": (
-                "Hello, this is Shree Ganesh Caterers confirming your advance booking for next week's sister wedding. "
-                "Our registered GST merchant handle matches the invoice sent earlier."
-            ),
-        }
-        v_pick = st.selectbox("Sample voice script", list(_VOICE_SCRIPTS.keys()), key=f"v_scr:{case_id}")
-        if st.button("Generate gTTS Voice Clip", key=f"v_gen_btn:{case_id}", disabled=not voice.gtts_available()):
-            clip = voice.synthesize_speech(_VOICE_SCRIPTS[v_pick], mask_before_tts=False)
-            if clip:
-                st.session_state[f"v_clip:{case_id}"] = clip
             else:
-                st.error("Could not generate gTTS audio (network may be unavailable).")
-        saved_clip = st.session_state.get(f"v_clip:{case_id}")
-        if saved_clip:
-            st.audio(saved_clip, format="audio/mp3")
-            if st.button("Transcribe This gTTS Clip & Inject Into Clues", key=f"v_loop_btn:{case_id}", disabled=not voice.voice_stt_available()):
-                with st.spinner("Running OpenRouter STT + L4 masking on gTTS clip..."):
-                    tr_res = voice.transcribe_audio(saved_clip, "mp3")
-                if tr_res:
-                    _apply_voice_transcript(tr_res)
-                else:
-                    st.error("OpenRouter STT failed on sample clip.")
+                st.error("OpenRouter audio interpretation failed. Check OPENROUTER_API_KEY and audio format.")
+        if b_rm.button("Remove Audio & Upload New", key=f"cdr_rm_btn:{case_id}"):
+            st.session_state.pop(f"cdr_rec:{case_id}", None)
+            st.session_state.pop(f"cdr_last:{case_id}", None)
+            st.session_state[f"cdr_ver:{case_id}"] = cdr_ver + 1
+            st.rerun()
 
-    v_last = st.session_state.get(f"v_last:{case_id}")
-    if v_last:
-        st.success(f"**Injected into {v_last['field']}** via `{v_last['model']}` (L4\\* scrubbed): `{v_last['masked']}`")
-        if v_last["flags"]:
-            st.warning(f"L1 detected override phrasing in transcript: {v_last['flags']} — treated as data only.")
+    cdr_last = st.session_state.get(f"cdr_last:{case_id}")
+    if cdr_last:
+        st.success(f"**CDR Audio Interpreted (`{cdr_last['file']}` via `{cdr_last['model']}`, L4\\* masked):** `{cdr_last['masked']}`")
+        if cdr_last["flags"]:
+            st.warning(f"L1 detected override phrasing in call audio: {cdr_last['flags']} — treated as data only.")
 
 # Single unified investigation trigger
 q1, q2 = st.columns([1.4, 2])
@@ -920,12 +876,6 @@ if raw:
     st.subheader(f"Recommendation: {rep.recommended_action} · {rep.typology} · confidence {rep.confidence}")
     st.caption(f"mode={resp.mode} · verifier {'passed' if resp.verifier_passed else 'FAILED'} · tool calls {resp.tool_calls_used}")
     st.write(rep.summary)
-    if voice.gtts_available() and st.button("Read Verdict Aloud (gTTS)", key=f"tts_verdict:{case_id}"):
-        v_mp3 = voice.synthesize_speech(rep.summary)
-        if v_mp3:
-            st.audio(v_mp3, format="audio/mp3")
-        else:
-            st.caption("gTTS playback unavailable offline.")
     with st.expander("Evidence, SOP\\* Citations & Guardrail Log", expanded=False):
         st.caption("*SOP = Bank fraud rulebook · L4 = Hides private info & protects hard Blocks.")
         for ev in rep.risk_factors:
