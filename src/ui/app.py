@@ -783,16 +783,16 @@ with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpr
             _jn = _cr.jev_nexus or {}
             _ja = _cr.jev_assessment or {}
             with st.container(border=True):
-                st.markdown("**Standardized Step-by-Step Text Interpretation (Audio → Jev)**")
+                st.markdown("**Executive Compliance Assessment (Audio → TypeSafe Jev)**")
                 st.markdown(
-                    f"1. **Step 1 — Audio Transcription:** Read `{cdr_last['file']}` using `{cdr_last['model']}`.\n"
-                    f"2. **Step 2 — L4 Privacy Scrubbing:** Masked personal identifiers before AI scoring → `{cdr_last['masked']}`\n"
-                    f"3. **Step 3 — Jev Structured Evals:** Call/SMS Pressure `{_jn.get('call_sms_pressure_prob', 0.0):.0%}` · "
-                    f"Nexus Severity `{_jn.get('nexus_severity_score', 0.0):.2f} / 4.0` · "
-                    f"Primary Driver `{_jn.get('primary_driver', 'n/a')}` · "
-                    f"Typology `{_ja.get('typology', _cr.report.typology)}`\n"
-                    f"4. **Step 4 — Standardized Inference:** Recommended Action **`{_cr.report.recommended_action}`** "
-                    f"(Confidence: `{_cr.report.confidence}`, SAR Need: `{'Yes' if _ja.get('needs_sar') else 'No'}`) — {_cr.report.summary}"
+                    f"1. **Audio Ingestion:** Call recording `{cdr_last['file']}` processed via `{cdr_last['model']}` (disfluencies removed).\n"
+                    f"2. **L4 Privacy & NER Redaction:** Masked sensitive identifiers prior to evaluation → `{cdr_last['masked']}`\n"
+                    f"3. **Jev Quantitative Signals:** Call/SMS Pressure Risk **`{_jn.get('call_sms_pressure_prob', 0.0):.0%}`** · "
+                    f"Cross-Channel Nexus Severity **`{_jn.get('nexus_severity_score', 0.0):.2f} / 4.0`** · "
+                    f"Primary Driver **`{_jn.get('primary_driver', 'n/a')}`** · "
+                    f"Fraud Typology **`{_ja.get('typology', _cr.report.typology)}`**\n"
+                    f"4. **Recommended Compliance Action:** **`{_cr.report.recommended_action}`** "
+                    f"*(Confidence: `{_cr.report.confidence}` · SAR Filing Recommended: `{'Yes' if _ja.get('needs_sar') else 'No'}`)* — {_cr.report.summary}"
                 )
 
 # Single unified investigation trigger

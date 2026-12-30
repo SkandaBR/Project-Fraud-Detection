@@ -62,3 +62,14 @@ def test_cdr_audio_transcribe_returns_none_on_http_error(monkeypatch):
 
     monkeypatch.setattr(voice.urllib.request, "urlopen", fake_urlopen)
     assert voice.transcribe_audio(b"fake-wav", "clip.wav", api_key="or-secret-key") is None
+
+
+def test_clean_transcript_removes_fillers_and_stutters():
+    raw = (
+        "Hello Skanda, can you uh share me the OTP which uh which I have recently received, "
+        "and your account number is 12345678, um so send it on urgent basis, hmm."
+    )
+    cleaned = voice.clean_transcript(raw)
+    assert " uh " not in cleaned and " um " not in cleaned and "hmm" not in cleaned
+    assert "which which" not in cleaned
+    assert "which I have recently received" in cleaned

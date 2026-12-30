@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -56,6 +57,20 @@ def _mask_secret(msg: str, secret: Optional[str]) -> str:
     return msg.replace(secret, "[KEY]") if secret else msg
 
 
+_FILLER_RE = re.compile(r"\b(?:uh+|um+|er+|erm+|ah+|eh+|hmm+)\b[,.]?", re.I)
+_STUTTER_RE = re.compile(r"\b([a-z]{2,})\s+\1\b", re.I)
+
+
+def clean_transcript(text: str) -> str:
+    """Remove spoken fillers ('uh', 'um', 'erm', 'hmm') and repeated stutters cleanly."""
+    cleaned = _FILLER_RE.sub("", text or "")
+    cleaned = _STUTTER_RE.sub(r"\1", cleaned)
+    cleaned = re.sub(r"\s+([,.;:?!])", r"\1", cleaned)
+    cleaned = re.sub(r",(?:\s*,)+", ",", cleaned)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    return cleaned
+
+
 def transcribe_audio(
     audio_bytes: bytes,
     filename_or_fmt: str = "wav",
@@ -92,9 +107,11 @@ def transcribe_audio(
                         {
                             "type": "text",
                             "text": (
-                                "Transcribe this customer/caller phone conversation (CDR audio) verbatim in plain English text "
-                                "for UPI fraud screening. Replace any spoken human personal names (first/full names) with [NAME], "
-                                "while keeping bank, merchant, or institution names intact. Return only the transcript."
+                                "Transcribe this customer/caller phone conversation (CDR audio) cleanly in formal plain English "
+                                "for UPI fraud screening. Omit spoken fillers and disfluencies (such as uh, um, er, erm, ah, hmm) "
+                                "and repeated stutter words while preserving exact factual meaning, numbers, and timestamps. "
+                                "Replace any spoken human personal names (first/full names) with [NAME], while keeping bank, "
+                                "merchant, or institution names intact. Return only the clean transcript."
                             ),
                         },
                         {"type": "input_audio", "input_audio": {"data": audio_b64, "format": fmt}},
@@ -114,7 +131,7 @@ def transcribe_audio(
             raw = str((body.get("choices") or [{}])[0].get("message", {}).get("content", "")).strip()
             if not raw:
                 continue
-            masked = mask_pii(raw)
+            masked = mask_pii(clean_transcript(raw))
             flags = detect_injection(masked)
             return VoiceTranscript(
                 raw_text=raw,
