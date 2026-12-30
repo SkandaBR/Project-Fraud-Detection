@@ -69,6 +69,7 @@ langchain-google-genai==4.4.3
 
 # --- UI and Azure Functions runtime -------------------------------------------
 streamlit==1.65.0
+gTTS==2.5.4
 azure-functions==1.26.0
 
 # --- Tests --------------------------------------------------------------------

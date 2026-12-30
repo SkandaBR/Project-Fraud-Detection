@@ -105,8 +105,8 @@ _PII_PATTERNS: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\b(?:\d[ -]?){12,19}\b"), "[ACCOUNT/CARD]"),
     (re.compile(r"(?<![\w+])(?:\+91[ -]?)?[6-9]\d{9}(?!\d)"), "[PHONE]"),
     (re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b"), "[PAN]"),
-    (re.compile(r"\b(?:otp|one[- ]time[- ]password|passcode|verification[- ]code)\b(?:\s*(?:is|was|:|#|-|code))*\s*\d{4,8}\b", re.I), "[OTP]"),
-    (re.compile(r"\b\d{4,8}\b(?=\s*(?:is your|is the)?\s*(?:otp|one[- ]time[- ]password|verification code)\b)", re.I), "[OTP]"),
+    (re.compile(r"\b(?:otp|one[- ]time[- ]password|passcode|verification[- ]code)\b(?:\s*(?:is|was|:|#|-|code))*\s*\d(?:[\s,]?\d){3,7}\b", re.I), "[OTP]"),
+    (re.compile(r"\b\d(?:[\s,]?\d){3,7}\b(?=\s*(?:is your|is the)?\s*(?:otp|one[- ]time[- ]password|verification code)\b)", re.I), "[OTP]"),
 ]
 
 

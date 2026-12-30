@@ -28,7 +28,7 @@ from contracts.schemas import InvestigateRequest, InvestigateResponse, SARApprov
 from scripts import generate_unstructured_intel as intel_gen  # noqa: E402
 from scripts import replay as replay_script  # noqa: E402
 from src.common import clients, config  # noqa: E402
-from src.copilot import intel_store, jev, llm  # noqa: E402
+from src.copilot import intel_store, jev, llm, voice  # noqa: E402
 from src.copilot.agent import RateLimitExceeded, investigate  # noqa: E402
 from src.copilot.case_store import get_case_store  # noqa: E402
 from src.copilot.retriever import get_retriever  # noqa: E402
@@ -40,6 +40,7 @@ _RELOADABLE = [
     "src.copilot.intel_store",
     "src.copilot.jev",
     "src.copilot.guardrails",
+    "src.copilot.voice",
     "src.copilot.verifier",
     "src.copilot.template",
     "src.copilot.tools",
@@ -696,6 +697,87 @@ else:
         "life_event_context": le_ctx,
     }
 
+# Optional Voice Clue Integration (gTTS Demo Synthesis + OpenRouter Audio Transcription)
+with st.expander("Voice Clues (Mic / Upload via OpenRouter STT + gTTS Demo Clips)", expanded=False):
+    st.caption(
+        f"gTTS Playback: `{'on' if voice.gtts_available() else 'off'}` · "
+        f"OpenRouter Speech-to-Text: `{'on' if voice.voice_stt_available() else 'off (add OPENROUTER_API_KEY)'}` · "
+        "Every transcript is scrubbed by L4\\* (`[OTP]`, `[PHONE]`, `[VPA]`) before saving."
+    )
+    _VOICE_TARGETS = {
+        "4. Shared Chat / Complaint Upload": ("shared_chat_complaint", "le_chat"),
+        "3. Live Pressure, SMS & Calls": ("call_registry", "le_cdr"),
+        "1. UPI Remark & Payment Reason": ("upi_remark_and_reason", "le_rmk"),
+    }
+    target_label = st.selectbox("Inject transcribed voice note into clue box", list(_VOICE_TARGETS.keys()), key=f"v_tgt:{case_id}")
+    tgt_field, tgt_wprefix = _VOICE_TARGETS[target_label]
+
+    def _apply_voice_transcript(tr: voice.VoiceTranscript) -> None:
+        formatted = f"[Voice Note Transcript ({tr.model})]: {tr.masked_text}"
+        base_d = dict(edited_payload) if edited_payload is not None else {k: base_intel.get(k, "") for k in intel_store.CONSENT_INTEL_FIELDS}
+        base_d[tgt_field] = formatted
+        intel_store.upsert_intel(score.features.entity_key, base_d)
+        if edited_payload is not None:
+            st.session_state[f"{tgt_wprefix}:{le_choice}:{case_id}"] = formatted
+        st.session_state[f"v_last:{case_id}"] = {
+            "masked": tr.masked_text,
+            "model": tr.model,
+            "flags": tr.guardrail_flags,
+            "field": target_label,
+        }
+        st.rerun()
+
+    vc1, vc2 = st.columns(2)
+    with vc1:
+        st.markdown("**Real Voice Input (Mic or Audio File → OpenRouter STT)**")
+        mic_audio = st.audio_input("Record customer or analyst voice note", key=f"v_mic:{case_id}")
+        up_audio = st.file_uploader("...or upload audio (.mp3, .wav, .m4a, .ogg)", type=["mp3", "wav", "m4a", "ogg", "webm"], key=f"v_up:{case_id}")
+        chosen_audio = mic_audio or up_audio
+        if st.button("Transcribe Voice Note (OpenRouter) & Apply", key=f"v_stt_btn:{case_id}", disabled=chosen_audio is None or not voice.voice_stt_available()):
+            with st.spinner("Transcribing audio via OpenRouter & scrubbing OTPs/PII..."):
+                fmt_name = getattr(chosen_audio, "name", "wav") or "wav"
+                tr_res = voice.transcribe_audio(chosen_audio.getvalue(), fmt_name)
+            if tr_res:
+                _apply_voice_transcript(tr_res)
+            else:
+                st.error("OpenRouter audio transcription failed. Check OPENROUTER_API_KEY and network connectivity.")
+
+    with vc2:
+        st.markdown("**Synthetic Voice Demo Clip (`gTTS` Text → MP3)**")
+        _VOICE_SCRIPTS = {
+            "Coached Scam Call (FOR FRAUD)": (
+                "Urgent call from courier customs desk: pay rupees 24,000 on this catering QR now to avoid parcel seizure. "
+                "Do not hang up or tell bank staff; your OTP is 419820."
+            ),
+            "Genuine Wedding Caterer Call (AGAINST FRAUD)": (
+                "Hello, this is Shree Ganesh Caterers confirming your advance booking for next week's sister wedding. "
+                "Our registered GST merchant handle matches the invoice sent earlier."
+            ),
+        }
+        v_pick = st.selectbox("Sample voice script", list(_VOICE_SCRIPTS.keys()), key=f"v_scr:{case_id}")
+        if st.button("Generate gTTS Voice Clip", key=f"v_gen_btn:{case_id}", disabled=not voice.gtts_available()):
+            clip = voice.synthesize_speech(_VOICE_SCRIPTS[v_pick], mask_before_tts=False)
+            if clip:
+                st.session_state[f"v_clip:{case_id}"] = clip
+            else:
+                st.error("Could not generate gTTS audio (network may be unavailable).")
+        saved_clip = st.session_state.get(f"v_clip:{case_id}")
+        if saved_clip:
+            st.audio(saved_clip, format="audio/mp3")
+            if st.button("Transcribe This gTTS Clip & Inject Into Clues", key=f"v_loop_btn:{case_id}", disabled=not voice.voice_stt_available()):
+                with st.spinner("Running OpenRouter STT + L4 masking on gTTS clip..."):
+                    tr_res = voice.transcribe_audio(saved_clip, "mp3")
+                if tr_res:
+                    _apply_voice_transcript(tr_res)
+                else:
+                    st.error("OpenRouter STT failed on sample clip.")
+
+    v_last = st.session_state.get(f"v_last:{case_id}")
+    if v_last:
+        st.success(f"**Injected into {v_last['field']}** via `{v_last['model']}` (L4\\* scrubbed): `{v_last['masked']}`")
+        if v_last["flags"]:
+            st.warning(f"L1 detected override phrasing in transcript: {v_last['flags']} — treated as data only.")
+
 # Single unified investigation trigger
 q1, q2 = st.columns([1.4, 2])
 preset_q = q1.selectbox("Analyst prompt preset", list(_QUESTION_PRESETS.keys()), key=f"q_pre:{case_id}")
@@ -798,6 +880,12 @@ if raw:
     st.subheader(f"Recommendation: {rep.recommended_action} · {rep.typology} · confidence {rep.confidence}")
     st.caption(f"mode={resp.mode} · verifier {'passed' if resp.verifier_passed else 'FAILED'} · tool calls {resp.tool_calls_used}")
     st.write(rep.summary)
+    if voice.gtts_available() and st.button("Read Verdict Aloud (gTTS)", key=f"tts_verdict:{case_id}"):
+        v_mp3 = voice.synthesize_speech(rep.summary)
+        if v_mp3:
+            st.audio(v_mp3, format="audio/mp3")
+        else:
+            st.caption("gTTS playback unavailable offline.")
     with st.expander("Evidence, SOP\\* Citations & Guardrail Log", expanded=False):
         st.caption("*SOP = Bank fraud rulebook · L4 = Hides private info & protects hard Blocks.")
         for ev in rep.risk_factors:

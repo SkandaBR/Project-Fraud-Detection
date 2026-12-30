@@ -20,6 +20,7 @@ dependencies = [
     "mcp>=2.3.0",
     "google-genai>=2.33.0",
     "typesafe-sdk>=0.7.6 ; python_full_version >= '3.11'",
+    "gtts>=2.5.4",
 ]
 
 [project.optional-dependencies]

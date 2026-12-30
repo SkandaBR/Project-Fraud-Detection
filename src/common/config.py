@@ -83,6 +83,7 @@ GEMINI_MODEL_JUNIOR = env("GEMINI_MODEL_JUNIOR", "gemini-3.5-flash-lite")  # fre
 OPENROUTER_API_KEY = None if (env("OPENROUTER_API_KEY") or "").startswith("PASTE_") else env("OPENROUTER_API_KEY")
 OPENROUTER_MODEL_SENIOR = env("OPENROUTER_MODEL_SENIOR", "openai/gpt-4.1-mini")
 OPENROUTER_MODEL_JUNIOR = env("OPENROUTER_MODEL_JUNIOR", "google/gemini-2.5-flash-lite")
+OPENROUTER_AUDIO_MODEL = env("OPENROUTER_AUDIO_MODEL", "~google/gemini-helium-latest")
 
 # Module 3 — TypeSafe Jev System One classifier (optional extra: `uv sync --extra jev`)
 # Uses TYPESAFE_API_KEY (https://api.typesafe.ai) or falls back to OPENROUTER_API_KEY (https://openrouter.ai/api).
