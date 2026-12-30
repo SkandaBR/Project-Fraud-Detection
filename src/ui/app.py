@@ -623,8 +623,8 @@ with uc_head2:
     )
 
 if clue_mode == "View Saved":
-    # Clean, consent-first 5-card story view (flagged payments only)
-    r1c1, r1c2, r1c3 = st.columns(3)
+    # Clean 4-card near-real-time clue view ("Shared Chat / Complaint Upload" suppressed as dead code for future)
+    r1c1, r1c2 = st.columns(2)
     with r1c1:
         with st.container(border=True):
             st.markdown("**1. UPI Remark & Payment Reason**")
@@ -633,21 +633,22 @@ if clue_mode == "View Saved":
         with st.container(border=True):
             st.markdown("**2. QR Poster vs. Payee ID**")
             st.caption(base_intel["qr_payee_mismatch"])
-    with r1c3:
-        with st.container(border=True):
-            st.markdown("**3. Live Pressure, SMS & Calls**")
-            st.caption(base_intel["call_registry"])
 
     r2c1, r2c2 = st.columns(2)
     with r2c1:
         with st.container(border=True):
-            st.markdown("**4. Shared Chat / Complaint Upload**")
-            st.caption(base_intel["shared_chat_complaint"])
-            st.caption("*User-shared only (OTPs & phone numbers auto-masked by L4\\*).")
+            st.markdown("**3. Live Pressure, SMS & Calls**")
+            st.caption(base_intel["call_registry"])
     with r2c2:
         with st.container(border=True):
-            st.markdown("**5. Sudden Spending Changes**")
+            st.markdown("**4. Sudden Spending Changes**")
             st.caption(base_intel["expenditure_shifts"])
+
+    if False:  # Suppressed non-near-real-time UI as dead code (future complaint/chat upload)
+        with st.container(border=True):
+            st.markdown("**Shared Chat / Complaint Upload**")
+            st.caption(base_intel["shared_chat_complaint"])
+            st.caption("*User-shared only (OTPs & phone numbers auto-masked by L4\\*).")
 
     if base_intel.get("life_event_context"):
         st.info(f"**Customer Reason / Bank Context:** {base_intel['life_event_context']}")
@@ -683,10 +684,13 @@ else:
     with ec1:
         le_rmk = st.text_area("1. UPI Remark & Payment Reason", value=src_d.get("upi_remark_and_reason", ""), height=box_h, key=f"le_rmk:{le_choice}:{case_id}")
         le_qr = st.text_area("2. QR Poster vs. Payee ID", value=src_d.get("qr_payee_mismatch", ""), height=box_h, key=f"le_qr:{le_choice}:{case_id}")
-        le_cdr = st.text_area("3. Live Pressure, SMS & Calls", value=src_d.get("call_registry", ""), height=box_h, key=f"le_cdr:{le_choice}:{case_id}")
     with ec2:
-        le_chat = st.text_area("4. Shared Chat / Complaint Upload", value=src_d.get("shared_chat_complaint", ""), height=box_h, key=f"le_chat:{le_choice}:{case_id}")
-        le_spd = st.text_area("5. Sudden Spending Changes", value=src_d.get("expenditure_shifts", ""), height=box_h, key=f"le_spd:{le_choice}:{case_id}")
+        le_cdr = st.text_area("3. Live Pressure, SMS & Calls", value=src_d.get("call_registry", ""), height=box_h, key=f"le_cdr:{le_choice}:{case_id}")
+        le_spd = st.text_area("4. Sudden Spending Changes", value=src_d.get("expenditure_shifts", ""), height=box_h, key=f"le_spd:{le_choice}:{case_id}")
+
+    if False:  # Suppressed "Shared Chat / Complaint Upload" UI as dead code (future non-near-real-time flow)
+        le_chat = st.text_area("Shared Chat / Complaint Upload", value=src_d.get("shared_chat_complaint", ""), height=box_h, key=f"le_chat:{le_choice}:{case_id}")
+    le_chat = ""
 
     edited_payload = {
         "upi_remark_and_reason": le_rmk,
@@ -705,10 +709,11 @@ with st.expander("Voice Clues (Mic / Upload via OpenRouter STT + gTTS Demo Clips
         "Every transcript is scrubbed by L4\\* (`[OTP]`, `[PHONE]`, `[VPA]`) before saving."
     )
     _VOICE_TARGETS = {
-        "4. Shared Chat / Complaint Upload": ("shared_chat_complaint", "le_chat"),
         "3. Live Pressure, SMS & Calls": ("call_registry", "le_cdr"),
         "1. UPI Remark & Payment Reason": ("upi_remark_and_reason", "le_rmk"),
     }
+    if False:  # Suppressed "4. Shared Chat / Complaint Upload" target as dead code (not near real time)
+        _VOICE_TARGETS["4. Shared Chat / Complaint Upload"] = ("shared_chat_complaint", "le_chat")
     target_label = st.selectbox("Inject transcribed voice note into clue box", list(_VOICE_TARGETS.keys()), key=f"v_tgt:{case_id}")
     tgt_field, tgt_wprefix = _VOICE_TARGETS[target_label]
 
