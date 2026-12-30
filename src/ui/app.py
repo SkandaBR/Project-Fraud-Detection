@@ -735,17 +735,52 @@ with st.expander("Voice Clues (Mic / Upload via OpenRouter STT + gTTS Demo Clips
     vc1, vc2 = st.columns(2)
     with vc1:
         st.markdown("**Real Voice Input (Mic or Audio File → OpenRouter STT)**")
-        mic_audio = st.audio_input("Record customer or analyst voice note", key=f"v_mic:{case_id}")
-        up_audio = st.file_uploader("...or upload audio (.mp3, .wav, .m4a, .ogg)", type=["mp3", "wav", "m4a", "ogg", "webm"], key=f"v_up:{case_id}")
-        chosen_audio = mic_audio or up_audio
-        if st.button("Transcribe Voice Note (OpenRouter) & Apply", key=f"v_stt_btn:{case_id}", disabled=chosen_audio is None or not voice.voice_stt_available()):
-            with st.spinner("Transcribing audio via OpenRouter & scrubbing OTPs/PII..."):
-                fmt_name = getattr(chosen_audio, "name", "wav") or "wav"
-                tr_res = voice.transcribe_audio(chosen_audio.getvalue(), fmt_name)
-            if tr_res:
-                _apply_voice_transcript(tr_res)
-            else:
-                st.error("OpenRouter audio transcription failed. Check OPENROUTER_API_KEY and network connectivity.")
+        mic_ver = st.session_state.get(f"v_mic_ver:{case_id}", 0)
+        enable_mic = st.toggle(
+            "Enable Mic Recorder (off by default so it never clashes with Zoom/Teams)",
+            value=False,
+            key=f"v_mic_on:{case_id}",
+        )
+        if enable_mic:
+            mic_audio = st.audio_input(
+                "Record customer or analyst voice note",
+                key=f"v_mic:{case_id}:{mic_ver}",
+            )
+            if mic_audio is not None:
+                st.session_state[f"v_rec:{case_id}"] = (
+                    mic_audio.getvalue(),
+                    getattr(mic_audio, "name", "wav") or "wav",
+                )
+        up_audio = st.file_uploader(
+            "...or upload audio (.mp3, .wav, .m4a, .ogg)",
+            type=["mp3", "wav", "m4a", "ogg", "webm"],
+            key=f"v_up:{case_id}:{mic_ver}",
+        )
+        if up_audio is not None:
+            st.session_state[f"v_rec:{case_id}"] = (
+                up_audio.getvalue(),
+                getattr(up_audio, "name", "wav") or "wav",
+            )
+        saved_rec = st.session_state.get(f"v_rec:{case_id}")
+        if saved_rec:
+            rec_bytes, rec_name = saved_rec
+            st.audio(rec_bytes, format=f"audio/{voice._audio_format(rec_name)}")
+            b_stt, b_clr = st.columns(2)
+            if b_stt.button(
+                "Transcribe & Apply Voice Note",
+                key=f"v_stt_btn:{case_id}",
+                disabled=not voice.voice_stt_available(),
+            ):
+                with st.spinner("Transcribing audio via OpenRouter & scrubbing OTPs/PII..."):
+                    tr_res = voice.transcribe_audio(rec_bytes, rec_name)
+                if tr_res:
+                    _apply_voice_transcript(tr_res)
+                else:
+                    st.error("OpenRouter audio transcription failed. Check OPENROUTER_API_KEY and network connectivity.")
+            if b_clr.button("Remove Voice & Record New", key=f"v_clr_btn:{case_id}"):
+                st.session_state.pop(f"v_rec:{case_id}", None)
+                st.session_state[f"v_mic_ver:{case_id}"] = mic_ver + 1
+                st.rerun()
 
     with vc2:
         st.markdown("**Synthetic Voice Demo Clip (`gTTS` Text → MP3)**")
