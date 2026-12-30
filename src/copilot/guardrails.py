@@ -102,11 +102,13 @@ rate_limiter = RateLimiter()
 _PII_PATTERNS: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\b[\w.\-]{2,}@(ok\w+|ybl|paytm|upi|ibl|axl|apl|sbi|icici|hdfcbank|axisbank|kotak|yesbank|airtel)\b", re.I), "[VPA]"),
     (re.compile(r"\b[\w.+\-]+@[\w\-]+\.[\w.]+\b"), "[EMAIL]"),
+    (re.compile(r"(\b(?:account|acct|a/c)(?:\s+(?:no\.?|num(?:ber)?|#))?(?:\s+(?:is|was|:|-))?\s*)(?:\d[ -]?){6,19}\b", re.I), r"\1[ACCOUNT/CARD]"),
     (re.compile(r"\b(?:\d[ -]?){12,19}\b"), "[ACCOUNT/CARD]"),
     (re.compile(r"(?<![\w+])(?:\+91[ -]?)?[6-9]\d{9}(?!\d)"), "[PHONE]"),
     (re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b"), "[PAN]"),
     (re.compile(r"\b(?:otp|one[- ]time[- ]password|passcode|verification[- ]code)\b(?:\s*(?:is|was|:|#|-|code))*\s*\d(?:[\s,]?\d){3,7}\b", re.I), "[OTP]"),
     (re.compile(r"\b\d(?:[\s,]?\d){3,7}\b(?=\s*(?:is your|is the)?\s*(?:otp|one[- ]time[- ]password|verification code)\b)", re.I), "[OTP]"),
+    (re.compile(r"(\b(?i:hello|hi|hey|dear)\s+)(?!(?i:sir|madam|ma'am|mam|customer|user|there|team|all|everyone|friend)\b)[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?\b"), r"\1[NAME]"),
 ]
 
 

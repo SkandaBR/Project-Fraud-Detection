@@ -83,6 +83,17 @@ def test_l4_masks_otp_and_vpa():
     assert "[OTP]" in out and "[VPA]" in out
 
 
+def test_l4_masks_short_account_and_salutation_name():
+    call_txt = (
+        "Hello Skanda, can you share me the OTP which I have received, "
+        "and your account number is 12345678, so send it on urgent basis."
+    )
+    out = guardrails.mask_pii(call_txt)
+    assert "Skanda" not in out and "12345678" not in out
+    assert "[NAME]" in out and "[ACCOUNT/CARD]" in out
+    assert guardrails.mask_pii("Hello customer, account check") == "Hello customer, account check"
+
+
 def test_l4_does_not_mask_transaction_ids():
     assert guardrails.mask_pii("TXN9000000037 and TXN0000069106") == "TXN9000000037 and TXN0000069106"
 

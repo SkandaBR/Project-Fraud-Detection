@@ -705,7 +705,8 @@ else:
     }
 
 # Multimodal CDR / Phone-Call Audio Upload -> Jev Text Interpretation (zero gTTS, zero live mic capture)
-with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpretation)", expanded=False):
+_cdr_open = bool(st.session_state.get(f"cdr_rec:{case_id}") or st.session_state.get(f"cdr_last:{case_id}"))
+with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpretation)", expanded=_cdr_open):
     st.caption(
         f"Multimodal Audio → Text (OpenRouter): `{'on' if voice.voice_stt_available() else 'off (add OPENROUTER_API_KEY)'}` · "
         "Converts uploaded phone-call audio to `[OTP]`/`[PHONE]`/`[VPA]`-masked text, injects into **3. Live Pressure, SMS & Calls**, and runs **Jev**."
@@ -776,6 +777,23 @@ with st.expander("CDR / Phone-Call Audio Upload (Multimodal → Jev Text Interpr
         st.success(f"**CDR Audio Interpreted (`{cdr_last['file']}` via `{cdr_last['model']}`, L4\\* masked):** `{cdr_last['masked']}`")
         if cdr_last["flags"]:
             st.warning(f"L1 detected override phrasing in call audio: {cdr_last['flags']} — treated as data only.")
+        _cdr_raw_resp = st.session_state.get(f"resp:{case_id}") or (store.get_case(case_id) or {}).get("report_json")
+        if _cdr_raw_resp:
+            _cr = InvestigateResponse.model_validate_json(_cdr_raw_resp)
+            _jn = _cr.jev_nexus or {}
+            _ja = _cr.jev_assessment or {}
+            with st.container(border=True):
+                st.markdown("**Standardized Step-by-Step Text Interpretation (Audio → Jev)**")
+                st.markdown(
+                    f"1. **Step 1 — Audio Transcription:** Read `{cdr_last['file']}` using `{cdr_last['model']}`.\n"
+                    f"2. **Step 2 — L4 Privacy Scrubbing:** Masked personal identifiers before AI scoring → `{cdr_last['masked']}`\n"
+                    f"3. **Step 3 — Jev Structured Evals:** Call/SMS Pressure `{_jn.get('call_sms_pressure_prob', 0.0):.0%}` · "
+                    f"Nexus Severity `{_jn.get('nexus_severity_score', 0.0):.2f} / 4.0` · "
+                    f"Primary Driver `{_jn.get('primary_driver', 'n/a')}` · "
+                    f"Typology `{_ja.get('typology', _cr.report.typology)}`\n"
+                    f"4. **Step 4 — Standardized Inference:** Recommended Action **`{_cr.report.recommended_action}`** "
+                    f"(Confidence: `{_cr.report.confidence}`, SAR Need: `{'Yes' if _ja.get('needs_sar') else 'No'}`) — {_cr.report.summary}"
+                )
 
 # Single unified investigation trigger
 q1, q2 = st.columns([1.4, 2])
